@@ -1,0 +1,199 @@
+const express = require('express');
+const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
+const User = require('../models/User');
+const { protect } = require('../middleware/auth');
+const { registerSchema, loginSchema } = require('../utils/validation');
+const { sendVerificationEmail } = require('../services/emailService');
+
+const router = express.Router();
+
+const generateToken = (id) => 
+  jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '7d' });
+
+const setAuthCookie = (res, token) => {
+  res.cookie('token', token, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: 7 * 24 * 60 * 60 * 1000
+  });
+};
+
+// @route   POST /api/auth/register
+router.post('/register', async (req, res) => {
+  try {
+    const validated = registerSchema.parse(req.body);
+    
+    const existingUser = await User.findOne({ email: validated.email });
+    if (existingUser) return res.status(400).json({ error: 'User already exists with this email' });
+
+    const user = await User.create(validated);
+
+    // ✅ GENERATE OTP WITH DEBUG LOG
+    const otp = user.generateOTP();
+    console.log('🔐 GENERATED OTP FOR REGISTRATION:', otp);
+    
+    if (!otp) throw new Error('OTP generation returned undefined');
+    
+    await user.save({ validateBeforeSave: false });
+    
+    // ✅ CORRECT OBJECT SYNTAX
+    await sendVerificationEmail(user.email, { otp }); 
+
+    res.status(201).json({ 
+      message: 'Registration successful. Please check your email for 6 digit Verification Code.',
+      userId: user._id 
+    });
+  } catch (error) {
+    if (error.name === 'ZodError') {
+      return res.status(400).json({ error: error.errors.map(e => e.message).join(', ') });
+    }
+    console.error('❌ Registration error:', error.message);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// @route   POST /api/auth/verify-otp
+router.post('/verify-otp', async (req, res) => {
+  try {
+    const { email, otp } = req.body;
+    
+    const user = await User.findOne({ 
+      email, 
+      otpExpiresAt: { $gt: Date.now() } 
+    });
+
+    if (!user) return res.status(400).json({ error: 'Invalid or expired OTP' });
+
+    const hashedOtp = crypto.createHash('sha256').update(otp).digest('hex');
+    if (user.otpCode !== hashedOtp) {
+      return res.status(400).json({ error: 'Incorrect OTP' });
+    }
+
+    user.isEmailVerified = true;
+    user.otpCode = undefined;
+    user.otpExpiresAt = undefined;
+    await user.save();
+
+    const token = generateToken(user._id);
+    setAuthCookie(res, token);
+
+    res.json({ message: 'Email verified successfully', user });
+  } catch (err) {
+    console.error('❌ OTP verification error:', err.message);
+    res.status(500).json({ error: 'Verification failed' });
+  }
+});
+
+// @route   POST /api/auth/resend-otp
+// ✅ SINGLE CORRECT VERSION - DUPLICATE REMOVED
+router.post('/resend-otp', async (req, res) => {
+  try {
+    const { email } = req.body;
+    const user = await User.findOne({ email });
+    
+    if (!user || user.isEmailVerified) {
+      return res.status(400).json({ error: 'Cannot resend OTP' });
+    }
+
+    const otp = user.generateOTP();
+    console.log('🔐 RESENT OTP:', otp);
+    
+    await user.save({ validateBeforeSave: false });
+    
+    // ✅ CORRECT OBJECT SYNTAX
+    await sendVerificationEmail(user.email, { otp });
+    
+    res.json({ message: 'New OTP sent to your email' });
+  } catch (err) {
+    console.error('❌ Resend OTP error:', err.message);
+    res.status(500).json({ error: 'Failed to resend OTP' });
+  }
+});
+
+// @route   POST /api/auth/login
+router.post('/login', async (req, res) => {
+  try {
+    const validated = loginSchema.parse(req.body);
+    const user = await User.findOne({ email: validated.email });
+
+    if (!user || !(await user.comparePassword(validated.password))) {
+      return res.status(401).json({ error: 'Invalid email or password' });
+    }
+
+    if (!user.isEmailVerified) {
+      return res.status(403).json({ 
+        error: 'Please verify your email before logging in.' 
+      });
+    }
+
+    const token = generateToken(user._id);
+    setAuthCookie(res, token);
+
+    res.json({
+      message: 'Login successful',
+      user: { id: user._id, name: user.name, email: user.email, role: user.role }
+    });
+  } catch (err) {
+    if (err.name === 'ZodError') {
+      return res.status(400).json({ error: err.errors.map(e => e.message).join(', ') });
+    }
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// @route   POST /api/auth/forgot-password
+router.post('/forgot-password', async (req, res) => {
+  try {
+    const user = await User.findOne({ email: req.body.email });
+    if (!user) return res.status(404).json({ error: 'No user found with that email' });
+
+    const resetToken = user.createPasswordResetToken();
+    await user.save({ validateBeforeSave: false });
+
+    const resetURL = `${process.env.FRONTEND_URL}/reset-password/${resetToken}`;
+    console.log(`🔑 PASSWORD RESET LINK: ${resetURL}`);
+    
+    res.json({ message: 'Reset link generated (check console in dev)', resetURL });
+  } catch (err) {
+    res.status(500).json({ error: 'Error generating reset token' });
+  }
+});
+
+// @route   PATCH /api/auth/reset-password/:token
+router.patch('/reset-password/:token', async (req, res) => {
+  try {
+    const hashedToken = crypto.createHash('sha256').update(req.params.token).digest('hex');
+    const user = await User.findOne({
+      passwordResetToken: hashedToken,
+      passwordResetExpires: { $gt: Date.now() }
+    });
+
+    if (!user) return res.status(400).json({ error: 'Token is invalid or has expired' });
+
+    user.password = req.body.password;
+    user.passwordResetToken = undefined;
+    user.passwordResetExpires = undefined;
+    await user.save();
+
+    const token = generateToken(user._id);
+    setAuthCookie(res, token);
+    res.json({ message: 'Password updated successfully', user });
+  } catch (err) {
+    res.status(500).json({ error: 'Error resetting password' });
+  }
+});
+
+// @route   GET /api/auth/me
+router.get('/me', protect, (req, res) => {
+  res.json({ user: req.user });
+});
+
+// @route   POST /api/auth/logout
+router.post('/logout', (req, res) => {
+  res.clearCookie('token');
+  res.json({ message: 'Logged out successfully' });
+});
+
+module.exports = router;

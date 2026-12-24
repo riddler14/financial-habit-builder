@@ -1,0 +1,39 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* 1. BASE LAYER: Only element resets go here */
+@layer base {
+  body {
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    width: 100%;
+    background-color: #e5e7eb;
+    color: #111827;
+    transition-property: background-color, color;
+    transition-duration: 200ms;
+  }
+
+  .dark body {
+    background-color: #0f172a;
+    color: #f3f4f6;
+  }
+}
+
+/* 2. COMPONENT LAYER: ID/Class overrides go HERE, not in base */
+#root {
+  display: block;
+  text-align: left;
+  border: none;
+  --color-bg-primary: #f9fafb;
+  --color-text-primary: #111827;
+}
+
+.dark #root {
+  --color-bg-primary: #111827;
+  --color-text-primary: #f3f4f6;
+}
+
+.recharts-wrapper {
+  font-family: system-ui, -apple-system, sans-serif;
+}
