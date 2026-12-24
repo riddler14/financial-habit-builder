@@ -9,7 +9,7 @@ import Register from './pages/Register';
 import Dashboard from './pages/Dashboard';
 import Expenses from './pages/Expenses';
 import Habits from './pages/Habits';
-import Goals from './pages/goals';
+import Goals from './pages/Goals';
 import Wealth from './pages/Wealth';
 import Admin from './pages/Admin';
 import ForgotPassword from './pages/ForgotPassword';
