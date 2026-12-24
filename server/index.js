@@ -31,7 +31,7 @@ const app = express();
 // Body parsers MUST come BEFORE routes
 app.use(express.json({ limit: '10kb' }));
 app.use(express.urlencoded({ extended: true }));
-app.use(cors({ origin: 'https://financial-habit-builder-1d557a3c5-aditya-bb26.vercel.app/', credentials: true }));
+app.use(cors({ origin: 'https://financial-habit-builder-1d557a3c5-aditya-bb26.vercel.app', credentials: true }));
 app.use(cookieParser());
 
 // Health check
