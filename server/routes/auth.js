@@ -12,12 +12,11 @@ const generateToken = (id) =>
   jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '7d' });
 
 const setAuthCookie = (res, token) => {
-  const isProd = process.env.NODE_ENV === 'production';
   
   res.cookie('token', token, {
     httpOnly: true,
-    secure: isProd,
-    sameSite: isProd ? 'none' : 'lax', 
+    secure: true,
+    sameSite: 'none', 
     maxAge: 7 * 24 * 60 * 60 * 1000,
     path: '/'
   });
