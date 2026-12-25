@@ -137,10 +137,16 @@ router.post('/login', async (req, res) => {
     }
 
     const token = generateToken(user._id);
+    
+    // ✅ SET COOKIE FOR BROWSERS THAT SUPPORT IT
     setAuthCookie(res, token);
+    
+    console.log('✅ LOGIN SUCCESS - COOKIE SET FOR:', req.headers.origin);
 
+    // ✅ ALSO RETURN TOKEN IN BODY FOR FALLBACK
     res.json({
       message: 'Login successful',
+      token, // ← CRITICAL ADDITION
       user: { id: user._id, name: user.name, email: user.email, role: user.role }
     });
   } catch (err) {
