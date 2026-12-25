@@ -87,10 +87,21 @@ useEffect(() => {
   checkAuth();
 }, []);
 
-  const logout = async () => {
-    await api.post('/auth/logout');
+ // In client/src/context/AuthContext.jsx
+const logout = async () => {
+  try {
+    await api.post('/auth/logout'); // Clears server-side cookie
+  } catch (error) {
+    console.error('Logout API failed:', error);
+  } finally {
+    // ✅ CRITICAL: Clear ALL client-side auth state IMMEDIATELY
     setUser(null);
-  };
+    localStorage.removeItem('auth_token');
+    
+    // ✅ Use replace to prevent back-button replay
+    navigate('/login', { replace: true });
+  }
+};
 
   return (
     <AuthContext.Provider value={{ user, loading, login, logout }}>
