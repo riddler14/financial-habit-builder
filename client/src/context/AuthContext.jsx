@@ -1,7 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../lib/api';
-import axios from 'axios';
+import api, { setMemoryToken, clearMemoryToken } from '../lib/api';
 
 const AuthContext = createContext();
 
@@ -11,7 +10,7 @@ export const AuthProvider = ({ children }) => {
   const [error, setError] = useState(null);
   const navigate = useNavigate();
 
-  // ✅ SINGLE AUTH CHECK ON MOUNT
+  // ✅ AUTH CHECK: Cookie-first, memory-token fallback
   useEffect(() => {
     let mounted = true;
 
@@ -19,23 +18,7 @@ export const AuthProvider = ({ children }) => {
       try {
         const { data } = await api.get('/auth/me');
         if (mounted) setUser(data.user);
-      } catch (err) {
-        // Fallback to localStorage token
-        const localToken = localStorage.getItem('auth_token');
-        if (localToken && mounted) {
-          try {
-            const { data } = await axios.get(
-              `${import.meta.env.VITE_API_URL}/auth/me`,
-              {
-                headers: { Authorization: `Bearer ${localToken}` },
-                withCredentials: true,
-              }
-            );
-            setUser(data.user);
-          } catch {
-            localStorage.removeItem('auth_token');
-          }
-        }
+      } catch {
         if (mounted) setUser(null);
       } finally {
         if (mounted) setLoading(false);
@@ -46,16 +29,17 @@ export const AuthProvider = ({ children }) => {
     return () => { mounted = false; };
   }, []);
 
-  // ✅ LOGIN WITH FULL ERROR HANDLING
+  // ✅ LOGIN: Store token in memory if cookie blocked
   const login = useCallback(async (credentials) => {
     setError(null);
     try {
       const { data } = await api.post('/auth/login', credentials);
 
-      // Cookie fallback
-      if (!document.cookie.includes('token=')) {
-        console.warn('🍪 Cookie rejected. Using localStorage fallback.');
-        localStorage.setItem('auth_token', data.token);
+      const cookieSet = document.cookie.includes('token=');
+
+      if (!cookieSet) {
+        console.warn('🛡️ Privacy browser detected. Using session-only memory token.');
+        setMemoryToken(data.token); // ✅ NOT localStorage - expires on tab close
       }
 
       setUser(data.user);
@@ -67,7 +51,7 @@ export const AuthProvider = ({ children }) => {
     }
   }, [navigate]);
 
-  // ✅ LOGOUT WITH STATE CLEANUP
+  // ✅ LOGOUT: Clear ALL auth state
   const logout = useCallback(async () => {
     try {
       await api.post('/auth/logout');
@@ -75,7 +59,7 @@ export const AuthProvider = ({ children }) => {
       console.error('Logout API failed:', err);
     } finally {
       setUser(null);
-      localStorage.removeItem('auth_token');
+      clearMemoryToken(); // ✅ Clear memory token
       navigate('/login', { replace: true });
     }
   }, [navigate]);
