@@ -20,8 +20,8 @@ import RootLayout from './components/RootLayout';
 function App() {
   return (
     <ThemeProvider>
-      <AuthProvider>
         <BrowserRouter>
+        <AuthProvider>
           <Routes>
           {/* Public Routes */}
           <Route element={<RootLayout />}>
@@ -45,8 +45,9 @@ function App() {
           {/* Redirect root to dashboard */}
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
+        </AuthProvider>
       </BrowserRouter>
-    </AuthProvider>
+    
     </ThemeProvider>
   );
 }
