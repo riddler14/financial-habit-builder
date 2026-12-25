@@ -22,6 +22,12 @@ const setAuthCookie = (res, token) => {
   });
 };
 
+router.get('/me', protect, (req, res) => {
+  console.log('🍪 INCOMING COOKIES:', req.headers.cookie);
+  console.log('🔑 PARSED TOKEN:', req.cookies.token);
+  console.log('👤 DECODED USER:', req.user?._id);
+  res.json({ user: req.user });
+});
 // @route   POST /api/auth/register
 router.post('/register', async (req, res) => {
   try {
@@ -188,9 +194,7 @@ router.patch('/reset-password/:token', async (req, res) => {
 });
 
 // @route   GET /api/auth/me
-router.get('/me', protect, (req, res) => {
-  res.json({ user: req.user });
-});
+
 
 // @route   POST /api/auth/logout
 router.post('/logout', (req, res) => {
