@@ -195,7 +195,6 @@ router.patch('/reset-password/:token', async (req, res) => {
 
 // @route   GET /api/auth/me
 
-
 // @route   POST /api/auth/logout
 router.post('/logout', (req, res) => {
   res.clearCookie('token');
