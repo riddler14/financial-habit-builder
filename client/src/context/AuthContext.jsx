@@ -11,23 +11,33 @@ export const AuthProvider = ({ children }) => {
   const navigate = useNavigate();
 
   // ✅ AUTH CHECK: Cookie-first, memory-token fallback
-  useEffect(() => {
-    let mounted = true;
+ // In AuthContext.jsx - Replace the existing useEffect
+useEffect(() => {
+  let mounted = true;
 
-    const checkAuth = async () => {
-      try {
-        const { data } = await api.get('/auth/me');
-        if (mounted) setUser(data.user);
-      } catch {
-        if (mounted) setUser(null);
-      } finally {
-        if (mounted) setLoading(false);
+  const checkAuth = async () => {
+    try {
+      const { data } = await api.get('/auth/me');
+      if (mounted) setUser(data.user);
+    } catch (err) {
+      // ✅ ONLY CLEAR USER IF NO MEMORY TOKEN EXISTS
+      // This prevents active sessions from being killed by transient /me failures
+      const hasMemoryToken = !!localStorage.getItem('_memory_token');
+      const hasCookie = document.cookie.includes('token=');
+      
+      if (!hasMemoryToken && !hasCookie && mounted) {
+        setUser(null);
       }
-    };
+      // If memory token or cookie exists, KEEP user state intact
+      // The interceptor will handle attaching it to future requests
+    } finally {
+      if (mounted) setLoading(false);
+    }
+  };
 
-    checkAuth();
-    return () => { mounted = false; };
-  }, []);
+  checkAuth();
+  return () => { mounted = false; };
+}, []);
 
   // ✅ LOGIN: Store token in memory if cookie blocked
 const login = useCallback(async (credentials) => {
