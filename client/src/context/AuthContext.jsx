@@ -52,32 +52,20 @@ useEffect(() => {
 
   // ✅ LOGIN WITH FULL STATE RESET
 const login = useCallback(async (credentials) => {
-  console.log('🔑 LOGIN STARTED');
   setError(null);
   
   try {
     const { data } = await api.post('/auth/login', credentials);
-    console.log('✅ LOGIN RESPONSE:', data);
     
-    // ✅ VERIFY COOKIE SET
-    const hasCookie = document.cookie.includes('token=');
-    console.log('🍪 COOKIE PRESENT:', hasCookie);
-    
-    if (!hasCookie) {
-      setMemoryToken(data.token);
-      console.warn('🛡️ Using memory token fallback');
-    }
-    
-    // ✅ SET STATE AND NAVIGATE
+    // ✅ CRITICAL: Set user state FIRST
     setUser(data.user);
-    console.log('👤 USER STATE SET:', data.user);
     
+    // ✅ THEN navigate with replace to prevent back-button loops
     navigate('/dashboard', { replace: true });
-    console.log('🧭 NAVIGATION TRIGGERED');
     
   } catch (err) {
-    console.error('❌ LOGIN FAILED:', err.response?.data || err.message);
-    setError(err.response?.data?.error || 'Login failed');
+    const msg = err.response?.data?.error || 'Login failed';
+    setError(msg);
   }
 }, [navigate]);
 
