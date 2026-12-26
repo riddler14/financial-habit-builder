@@ -1,25 +1,27 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import api from '../lib/api';
+import { useAuth } from '../context/AuthContext'; // ✅ IMPORT AUTH CONTEXT
 import { LogIn } from 'lucide-react';
 import ThemeToggle from '../components/ThemeToggle';
+
 export default function Login() {
   const [formData, setFormData] = useState({ email: '', password: '' });
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  
+  // ✅ USE AUTH CONTEXT INSTEAD OF DIRECT API CALL
+  const { login, error: authError } = useAuth();
   const navigate = useNavigate();
-  
-  
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setError('');
     setLoading(true);
 
     try {
-      await api.post('/auth/login', formData);
-      navigate('/dashboard');
+      // ✅ CALL AUTH CONTEXT LOGIN - THIS SETS USER STATE + HANDLES COOKIES
+      await login(formData);
+      // Navigation happens INSIDE AuthContext.login after setUser
     } catch (err) {
-      setError(err.response?.data?.error || 'Login failed. Please try again.');
+      console.error('Login handler error:', err);
     } finally {
       setLoading(false);
     }
@@ -36,10 +38,11 @@ export default function Login() {
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">Sign in to continue building your financial habits</p>
         </div>
 
-        {error && (
+        {/* ✅ USE AUTH ERROR FROM CONTEXT */}
+        {authError && (
           <div className="bg-red-50 dark:bg-red-900/20 border-l-4 border-red-500 p-4 rounded">
-            <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
-            {error.includes('verify your email') && (
+            <p className="text-sm text-red-700 dark:text-red-300">{authError}</p>
+            {authError.includes('verify your email') && (
               <p className="text-xs text-red-600 dark:text-red-400 mt-2">
                 Lost the link?{' '}
                 <Link to="/register" className="font-bold underline hover:text-red-800 dark:hover:text-red-200">
@@ -102,8 +105,8 @@ export default function Login() {
           </p>
         </div>
         <div className="mt-6 pt-4 border-t border-gray-200 dark:border-gray-700 flex justify-center">
-  <ThemeToggle />
-</div>
+          <ThemeToggle />
+        </div>
       </div>
     </div>
   );
