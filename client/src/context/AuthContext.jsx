@@ -10,77 +10,72 @@ export const AuthProvider = ({ children }) => {
   const [error, setError] = useState(null);
   const navigate = useNavigate();
 
-  // ✅ AUTH CHECK: Cookie-first, memory-token fallback
- // In AuthContext.jsx - Replace the existing useEffect
-useEffect(() => {
-  let mounted = true;
+  // ✅ AUTH CHECK WITH STALE SESSION PROTECTION
+  useEffect(() => {
+    let mounted = true;
 
-  const checkAuth = async () => {
-    try {
-      const { data } = await api.get('/auth/me');
-      if (mounted) setUser(data.user);
-    } catch (err) {
-      // ✅ ONLY CLEAR USER IF NO MEMORY TOKEN EXISTS
-      // This prevents active sessions from being killed by transient /me failures
-      const hasMemoryToken = !!localStorage.getItem('_memory_token');
-      const hasCookie = document.cookie.includes('token=');
-      
-      if (!hasMemoryToken && !hasCookie && mounted) {
-        setUser(null);
+    const checkAuth = async () => {
+      try {
+        const { data } = await api.get('/auth/me');
+        if (mounted) setUser(data.user);
+      } catch (err) {
+        // ✅ ONLY CLEAR IF NO VALID CREDENTIALS EXIST
+        const hasCookie = document.cookie.includes('token=');
+        const hasMemoryToken = !!localStorage.getItem('_memory_token');
+        
+        if (!hasCookie && !hasMemoryToken && mounted) {
+          setUser(null);
+        }
+        // If credentials exist but /me failed, KEEP user state
+        // Interceptor will attach token to next request
+      } finally {
+        if (mounted) setLoading(false);
       }
-      // If memory token or cookie exists, KEEP user state intact
-      // The interceptor will handle attaching it to future requests
-    } finally {
-      if (mounted) setLoading(false);
-    }
-  };
+    };
 
-  checkAuth();
-  return () => { mounted = false; };
-}, []);
+    checkAuth();
+    return () => { mounted = false; };
+  }, []);
 
-  // ✅ LOGIN: Store token in memory if cookie blocked
-const login = useCallback(async (credentials) => {
-  setError(null);
-  try {
-    const { data } = await api.post('/auth/login', credentials);
+  // ✅ LOGIN WITH FULL STATE RESET
+  const login = useCallback(async (credentials) => {
+    setError(null);
+    
+    // ✅ HARD RESET BEFORE NEW LOGIN
+    clearMemoryToken();
+    setUser(null);
+    
+    try {
+      const { data } = await api.post('/auth/login', credentials);
 
-    const cookieSet = document.cookie.includes('token=');
+      const cookieSet = document.cookie.includes('token=');
 
-    if (!cookieSet) {
-      // ✅ DETECTED BRAVE/PRIVACY BROWSER BLOCKING
-      console.warn('🛡️ Third-party cookies blocked. Using session-only auth.');
-      
-      // Store token in memory for THIS session only
-      setMemoryToken(data.token);
-      
-      // Set user and navigate anyway - app works via Bearer token
+      if (!cookieSet) {
+        console.warn('🛡️ Privacy browser detected. Using session-only memory token.');
+        localStorage.setItem('_memory_token', 'active'); // Marker only
+        setMemoryToken(data.token);
+      }
+
       setUser(data.user);
       navigate('/dashboard', { replace: true });
-      
-      // ✅ SET WARNING STATE FOR UI TO DISPLAY
-      setError('⚠️ Brave Shields detected. Your session will expire when you close this tab. For persistent login, please allow cookies for this site in Brave Shields settings.');
-      return;
+    } catch (err) {
+      const msg = err.response?.data?.error || 'Login failed';
+      setError(msg);
+      console.error('❌ LOGIN FAILED:', msg);
     }
+  }, [navigate]);
 
-    // Normal cookie-based flow
-    setUser(data.user);
-    navigate('/dashboard', { replace: true });
-  } catch (err) {
-    const msg = err.response?.data?.error || 'Login failed';
-    setError(msg);
-  }
-}, [navigate]);
-
-  // ✅ LOGOUT: Clear ALL auth state
+  // ✅ LOGOUT WITH COMPLETE CLEANUP
   const logout = useCallback(async () => {
     try {
       await api.post('/auth/logout');
     } catch (err) {
       console.error('Logout API failed:', err);
     } finally {
+      // ✅ NUCLEAR OPTION: CLEAR EVERYTHING
       setUser(null);
-      clearMemoryToken(); // ✅ Clear memory token
+      clearMemoryToken();
+      localStorage.removeItem('_memory_token');
       navigate('/login', { replace: true });
     }
   }, [navigate]);
