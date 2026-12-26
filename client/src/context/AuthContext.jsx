@@ -10,6 +10,19 @@ export const AuthProvider = ({ children }) => {
   const [error, setError] = useState(null);
   const navigate = useNavigate();
 
+  // In AuthContext.jsx useEffect
+useEffect(() => {
+  const API_URL = import.meta.env.VITE_API_URL;
+  
+  if (!API_URL || !API_URL.includes('onrender.com')) {
+    console.error('🚨 CRITICAL: Invalid API URL detected:', API_URL);
+    setError('Configuration error. Please contact support.');
+    setLoading(false);
+    return;
+  }
+
+  // ... existing auth check logic
+}, []);
   // ✅ AUTH CHECK WITH STALE SESSION PROTECTION
   useEffect(() => {
     let mounted = true;
