@@ -51,32 +51,35 @@ useEffect(() => {
   }, []);
 
   // ✅ LOGIN WITH FULL STATE RESET
-  const login = useCallback(async (credentials) => {
-    setError(null);
+const login = useCallback(async (credentials) => {
+  console.log('🔑 LOGIN STARTED');
+  setError(null);
+  
+  try {
+    const { data } = await api.post('/auth/login', credentials);
+    console.log('✅ LOGIN RESPONSE:', data);
     
-    // ✅ HARD RESET BEFORE NEW LOGIN
-    clearMemoryToken();
-    setUser(null);
+    // ✅ VERIFY COOKIE SET
+    const hasCookie = document.cookie.includes('token=');
+    console.log('🍪 COOKIE PRESENT:', hasCookie);
     
-    try {
-      const { data } = await api.post('/auth/login', credentials);
-
-      const cookieSet = document.cookie.includes('token=');
-
-      if (!cookieSet) {
-        console.warn('🛡️ Privacy browser detected. Using session-only memory token.');
-        localStorage.setItem('_memory_token', 'active'); // Marker only
-        setMemoryToken(data.token);
-      }
-
-      setUser(data.user);
-      navigate('/dashboard', { replace: true });
-    } catch (err) {
-      const msg = err.response?.data?.error || 'Login failed';
-      setError(msg);
-      console.error('❌ LOGIN FAILED:', msg);
+    if (!hasCookie) {
+      setMemoryToken(data.token);
+      console.warn('🛡️ Using memory token fallback');
     }
-  }, [navigate]);
+    
+    // ✅ SET STATE AND NAVIGATE
+    setUser(data.user);
+    console.log('👤 USER STATE SET:', data.user);
+    
+    navigate('/dashboard', { replace: true });
+    console.log('🧭 NAVIGATION TRIGGERED');
+    
+  } catch (err) {
+    console.error('❌ LOGIN FAILED:', err.response?.data || err.message);
+    setError(err.response?.data?.error || 'Login failed');
+  }
+}, [navigate]);
 
   // ✅ LOGOUT WITH COMPLETE CLEANUP
   const logout = useCallback(async () => {
