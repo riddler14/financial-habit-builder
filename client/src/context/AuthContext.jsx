@@ -30,26 +30,37 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   // ✅ LOGIN: Store token in memory if cookie blocked
-  const login = useCallback(async (credentials) => {
-    setError(null);
-    try {
-      const { data } = await api.post('/auth/login', credentials);
+const login = useCallback(async (credentials) => {
+  setError(null);
+  try {
+    const { data } = await api.post('/auth/login', credentials);
 
-      const cookieSet = document.cookie.includes('token=');
+    const cookieSet = document.cookie.includes('token=');
 
-      if (!cookieSet) {
-        console.warn('🛡️ Privacy browser detected. Using session-only memory token.');
-        setMemoryToken(data.token); // ✅ NOT localStorage - expires on tab close
-      }
-
+    if (!cookieSet) {
+      // ✅ DETECTED BRAVE/PRIVACY BROWSER BLOCKING
+      console.warn('🛡️ Third-party cookies blocked. Using session-only auth.');
+      
+      // Store token in memory for THIS session only
+      setMemoryToken(data.token);
+      
+      // Set user and navigate anyway - app works via Bearer token
       setUser(data.user);
       navigate('/dashboard', { replace: true });
-    } catch (err) {
-      const msg = err.response?.data?.error || 'Login failed';
-      setError(msg);
-      console.error('❌ LOGIN FAILED:', msg);
+      
+      // ✅ SET WARNING STATE FOR UI TO DISPLAY
+      setError('⚠️ Brave Shields detected. Your session will expire when you close this tab. For persistent login, please allow cookies for this site in Brave Shields settings.');
+      return;
     }
-  }, [navigate]);
+
+    // Normal cookie-based flow
+    setUser(data.user);
+    navigate('/dashboard', { replace: true });
+  } catch (err) {
+    const msg = err.response?.data?.error || 'Login failed';
+    setError(msg);
+  }
+}, [navigate]);
 
   // ✅ LOGOUT: Clear ALL auth state
   const logout = useCallback(async () => {

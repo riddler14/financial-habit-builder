@@ -4,6 +4,7 @@ import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
 import { AlertCircle, Bell, CheckCircle, MessageSquare, Send } from 'lucide-react';
+import AuthWarningBanner from './AuthWarningBanner';
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#6366f1'];
 
@@ -26,12 +27,24 @@ export default function Dashboard() {
   const [goals, setGoals] = useState([]);
   const [reminders, setReminders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [cookieWarning, setCookieWarning] = useState(null);
 
   // ✅ FEEDBACK FORM STATE
   const [feedbackSubject, setFeedbackSubject] = useState('');
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [feedbackSubmitted, setFeedbackSubmitted] = useState(false);
   const [myFeedbacks, setMyFeedbacks] = useState([]);
+
+  useEffect(() => {
+  // Check if user logged in via memory token (Brave fallback)
+  const hasMemoryToken = localStorage.getItem('_brave_memory_token'); // Optional: mark memory tokens
+  
+  if (hasMemoryToken || !document.cookie.includes('token=')) {
+    setCookieWarning(
+      'Brave Shields or strict privacy settings are blocking cookies. Your session will work until you close this tab. For persistent login, allow cookies for this site in Brave Shields.'
+    );
+  }
+}, []);
 
   useEffect(() => {
   const fetchMyFeedback = async () => {
@@ -117,6 +130,10 @@ export default function Dashboard() {
           </div>
         </div>
       )}
+      <AuthWarningBanner 
+  message={cookieWarning} 
+  onDismiss={() => setCookieWarning(null)} 
+/>
 
       <header className="mb-8">
         <h1 className="text-3xl font-bold text-gray-900 dark:text-white">Welcome back, {user?.name}</h1>
