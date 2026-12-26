@@ -4,7 +4,7 @@ import api from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
 import { AlertCircle, Bell, CheckCircle, MessageSquare, Send } from 'lucide-react';
-import AuthWarningBanner from './AuthWarningBanner';
+import AuthWarningBanner from '../components/AuthWarningBanner';
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#6366f1'];
 
