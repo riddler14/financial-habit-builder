@@ -23,21 +23,41 @@ useEffect(() => {
 
   
 }, []);
- const APP_VERSION = 'v1.0.1';
-  useEffect(() => {
+ const APP_VERSION = 'v1.0.2';
+useEffect(() => {
   let mounted = true;
 
-  const checkAuth = async () => {
+  const forceClearAuth = () => {
+    // ✅ SYNCHRONOUS NUCLEAR CLEAR - NO ASYNC OPERATIONS
+    localStorage.clear();
     
+    // Delete cookie for ALL possible domains/paths
+    const domains = ['', '.onrender.com', '.vercel.app'];
+    const paths = ['/', '/api'];
+    
+    domains.forEach(domain => {
+      paths.forEach(path => {
+        document.cookie = `token=; Max-Age=0; path=${path}${domain ? `; domain=${domain}` : ''}; Secure`;
+        document.cookie = `token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=${path}${domain ? `; domain=${domain}` : ''}; Secure`;
+      });
+    });
+    
+    localStorage.setItem('app_version', APP_VERSION);
+    console.log('✅ AUTH STATE NUKE COMPLETE');
+  };
+
+  const checkAuth = async () => {
     const storedVersion = localStorage.getItem('app_version');
     
     if (storedVersion !== APP_VERSION) {
-      console.warn('🔄 App version changed. Clearing all auth state...');
-      localStorage.clear();
-      document.cookie = 'token=; Max-Age=0; path=/; domain=.onrender.com';
-      document.cookie = 'token=; Max-Age=0; path=/';
-      localStorage.setItem('app_version', APP_VERSION);
+      console.warn('🔄 Version mismatch detected. Forcing auth reset...');
+      forceClearAuth();
+      
+      
+      await new Promise(resolve => setTimeout(resolve, 500));
     }
+
+    if (!mounted) return;
 
     try {
       const { data } = await api.get('/auth/me');
