@@ -21,7 +21,8 @@ const userSchema = new mongoose.Schema({
     currency: { type: String, default: 'USD' },
     riskTolerance: { type: String, enum: ['low', 'medium', 'high'], default: 'medium' }
   },
-  
+  sessionVersion: { type: String, default: 'v1.0.0' },
+
   // Income Sources (from User Module)
   incomeSources: [{
     source: { type: String, required: true }, // e.g., "Salary", "Freelance"

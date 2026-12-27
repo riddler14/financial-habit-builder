@@ -8,11 +8,13 @@ const { sendVerificationEmail } = require('../services/emailService');
 
 const router = express.Router();
 
+// ✅ MUST MATCH MIDDLEWARE & FRONTEND EXACTLY
+const CURRENT_SESSION_VERSION = 'v1.0.2'; 
+
 const generateToken = (id) => 
   jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '7d' });
 
 const setAuthCookie = (res, token) => {
-  
   res.cookie('token', token, {
     httpOnly: true,
     secure: true,
@@ -28,7 +30,7 @@ router.get('/me', protect, (req, res) => {
   console.log('👤 DECODED USER:', req.user?._id);
   res.json({ user: req.user });
 });
-// @route   POST /api/auth/register
+
 router.post('/register', async (req, res) => {
   try {
     const validated = registerSchema.parse(req.body);
@@ -38,15 +40,12 @@ router.post('/register', async (req, res) => {
 
     const user = await User.create(validated);
 
-    // ✅ GENERATE OTP WITH DEBUG LOG
     const otp = user.generateOTP();
     console.log('🔐 GENERATED OTP FOR REGISTRATION:', otp);
     
     if (!otp) throw new Error('OTP generation returned undefined');
     
     await user.save({ validateBeforeSave: false });
-    
-    // ✅ CORRECT OBJECT SYNTAX
     await sendVerificationEmail(user.email, { otp }); 
 
     res.status(201).json({ 
@@ -62,7 +61,6 @@ router.post('/register', async (req, res) => {
   }
 });
 
-// @route   POST /api/auth/verify-otp
 router.post('/verify-otp', async (req, res) => {
   try {
     const { email, otp } = req.body;
@@ -80,6 +78,8 @@ router.post('/verify-otp', async (req, res) => {
     }
 
     user.isEmailVerified = true;
+    // ✅ SET SESSION VERSION ON VERIFICATION
+    user.sessionVersion = CURRENT_SESSION_VERSION;
     user.otpCode = undefined;
     user.otpExpiresAt = undefined;
     await user.save();
@@ -94,8 +94,6 @@ router.post('/verify-otp', async (req, res) => {
   }
 });
 
-// @route   POST /api/auth/resend-otp
-// ✅ SINGLE CORRECT VERSION - DUPLICATE REMOVED
 router.post('/resend-otp', async (req, res) => {
   try {
     const { email } = req.body;
@@ -109,8 +107,6 @@ router.post('/resend-otp', async (req, res) => {
     console.log('🔐 RESENT OTP:', otp);
     
     await user.save({ validateBeforeSave: false });
-    
-    // ✅ CORRECT OBJECT SYNTAX
     await sendVerificationEmail(user.email, { otp });
     
     res.json({ message: 'New OTP sent to your email' });
@@ -120,7 +116,6 @@ router.post('/resend-otp', async (req, res) => {
   }
 });
 
-// @route   POST /api/auth/login
 router.post('/login', async (req, res) => {
   try {
     const validated = loginSchema.parse(req.body);
@@ -136,17 +131,18 @@ router.post('/login', async (req, res) => {
       });
     }
 
+    // ✅ SET SESSION VERSION ON EVERY LOGIN
+    user.sessionVersion = CURRENT_SESSION_VERSION;
+    await user.save();
+
     const token = generateToken(user._id);
-    
-    // ✅ SET COOKIE FOR BROWSERS THAT SUPPORT IT
     setAuthCookie(res, token);
     
     console.log('✅ LOGIN SUCCESS - COOKIE SET FOR:', req.headers.origin);
 
-    // ✅ ALSO RETURN TOKEN IN BODY FOR FALLBACK
     res.json({
       message: 'Login successful',
-      token, // ← CRITICAL ADDITION
+      token,
       user: { id: user._id, name: user.name, email: user.email, role: user.role }
     });
   } catch (err) {
@@ -157,7 +153,6 @@ router.post('/login', async (req, res) => {
   }
 });
 
-// @route   POST /api/auth/forgot-password
 router.post('/forgot-password', async (req, res) => {
   try {
     const user = await User.findOne({ email: req.body.email });
@@ -175,7 +170,6 @@ router.post('/forgot-password', async (req, res) => {
   }
 });
 
-// @route   PATCH /api/auth/reset-password/:token
 router.patch('/reset-password/:token', async (req, res) => {
   try {
     const hashedToken = crypto.createHash('sha256').update(req.params.token).digest('hex');
@@ -187,6 +181,8 @@ router.patch('/reset-password/:token', async (req, res) => {
     if (!user) return res.status(400).json({ error: 'Token is invalid or has expired' });
 
     user.password = req.body.password;
+    // ✅ SET SESSION VERSION ON PASSWORD RESET
+    user.sessionVersion = CURRENT_SESSION_VERSION;
     user.passwordResetToken = undefined;
     user.passwordResetExpires = undefined;
     await user.save();
@@ -199,9 +195,6 @@ router.patch('/reset-password/:token', async (req, res) => {
   }
 });
 
-// @route   GET /api/auth/me
-
-// @route   POST /api/auth/logout
 router.post('/logout', (req, res) => {
   res.clearCookie('token');
   res.json({ message: 'Logged out successfully' });

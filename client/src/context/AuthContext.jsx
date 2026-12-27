@@ -23,52 +23,23 @@ useEffect(() => {
 
   
 }, []);
- const APP_VERSION = 'v1.0.2';
+ 
 useEffect(() => {
   let mounted = true;
 
-  const forceClearAuth = () => {
-    // ✅ SYNCHRONOUS NUCLEAR CLEAR - NO ASYNC OPERATIONS
-    localStorage.clear();
-    
-    // Delete cookie for ALL possible domains/paths
-    const domains = ['', '.onrender.com', '.vercel.app'];
-    const paths = ['/', '/api'];
-    
-    domains.forEach(domain => {
-      paths.forEach(path => {
-        document.cookie = `token=; Max-Age=0; path=${path}${domain ? `; domain=${domain}` : ''}; Secure`;
-        document.cookie = `token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=${path}${domain ? `; domain=${domain}` : ''}; Secure`;
-      });
-    });
-    
-    localStorage.setItem('app_version', APP_VERSION);
-    console.log('✅ AUTH STATE NUKE COMPLETE');
-  };
-
   const checkAuth = async () => {
-    const storedVersion = localStorage.getItem('app_version');
-    
-    if (storedVersion !== APP_VERSION) {
-      console.warn('🔄 Version mismatch detected. Forcing auth reset...');
-      forceClearAuth();
-      
-      
-      await new Promise(resolve => setTimeout(resolve, 500));
-    }
-
-    if (!mounted) return;
-
     try {
       const { data } = await api.get('/auth/me');
       if (mounted) setUser(data.user);
     } catch (err) {
-      const hasCookie = document.cookie.includes('token=');
-      const hasMemoryToken = !!localStorage.getItem('_memory_token');
-      
-      if (!hasCookie && !hasMemoryToken && mounted) {
-        setUser(null);
+      // ✅ HANDLE SERVER-SIDE SESSION INVALIDATION
+      if (err.response?.data?.requiresRelogin) {
+        console.warn('🔄 Server invalidated stale session. Forcing relogin...');
+        localStorage.clear();
+        document.cookie = 'token=; Max-Age=0; path=/; Secure';
       }
+      
+      if (mounted) setUser(null);
     } finally {
       if (mounted) setLoading(false);
     }

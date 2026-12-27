@@ -1,16 +1,15 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 
+const CURRENT_SESSION_VERSION = 'v1.0.2'; 
+
 // Protect routes - verify JWT token
 exports.protect = async (req, res, next) => {
   let token;
   
-  // ✅ PRIORITY 1: HTTP-Only Cookie (Most Secure)
   if (req.cookies?.token) {
     token = req.cookies.token;
-  } 
-  // ✅ PRIORITY 2: Bearer Token (Fallback for Restricted Browsers)
-  else if (req.headers.authorization?.startsWith('Bearer')) {
+  } else if (req.headers.authorization?.startsWith('Bearer')) {
     token = req.headers.authorization.split(' ')[1];
   }
 
@@ -20,12 +19,22 @@ exports.protect = async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = await User.findById(decoded.id).select('-password');
+    const user = await User.findById(decoded.id).select('-password');
     
-    if (!req.user) {
+    if (!user) {
       return res.status(401).json({ error: 'User not found' });
     }
 
+    // ✅ SERVER-SIDE SESSION VERSION CHECK
+    if (user.sessionVersion !== CURRENT_SESSION_VERSION) {
+      console.log(`🚫 BLOCKED STALE SESSION: ${user.email} (has ${user.sessionVersion}, needs ${CURRENT_SESSION_VERSION})`);
+      return res.status(401).json({ 
+        error: 'Session expired due to application update. Please log in again.',
+        requiresRelogin: true 
+      });
+    }
+    
+    req.user = user;
     next();
   } catch (error) {
     return res.status(401).json({ error: 'Not authorized, token invalid' });
