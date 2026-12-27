@@ -41,22 +41,11 @@ const allowedOrigins = [
 ];
 
 app.use(cors({
-  origin: function (origin, callback) {
-    // Allow requests with no origin (mobile apps, curl, server-to-server)
-    if (!origin) return callback(null, true);
-    
-    const isAllowed = allowedOrigins.some(allowed => 
-      typeof allowed === 'string' ? allowed === origin : allowed.test(origin)
-    );
-    
-    if (isAllowed) {
-      callback(null, true);
-    } else {
-      console.log('🚫 BLOCKED ORIGIN:', origin);
-      callback(new Error('Not allowed by CORS'));
-    }
-  },
-  credentials: true,
+  origin: [
+    'https://financial-habit-builder-one.vercel.app',
+    /^https:\/\/.*\.vercel\.app$/ // Allow all Vercel previews
+  ],
+  credentials: true, // ✅ MANDATORY
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
