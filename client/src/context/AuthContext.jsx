@@ -70,32 +70,30 @@ const login = useCallback(async (credentials) => {
 }, [navigate]);
 
   // ✅ LOGOUT WITH COMPLETE CLEANUP
- const logout = useCallback(async () => {
-  // ✅ CLEAR STATE SYNCHRONOUSLY FIRST
+const logout = useCallback(async () => {
+  // ✅ 1. CLEAR STATE SYNCHRONOUSLY FIRST (NO AWAIT)
   setUser(null);
   clearMemoryToken();
+  sessionStorage.setItem('logout_ts', Date.now().toString());
   
-  try {
-    await api.post('/auth/logout');
-  } catch (err) {
-    console.error('Logout API failed:', err);
-  } finally {
-    // ✅ NUCLEAR COOKIE CLEAR FOR ALL PATHS/DOMAINS
-    const domains = ['', '.onrender.com', '.vercel.app'];
-    const paths = ['/', '/api'];
-    
-    domains.forEach(domain => {
-      paths.forEach(path => {
-        document.cookie = `token=; Max-Age=0; path=${path}${domain ? `; domain=${domain}` : ''}; Secure`;
-        document.cookie = `token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=${path}${domain ? `; domain=${domain}` : ''}; Secure`;
-      });
+  // ✅ 2. NUCLEAR COOKIE WIPE FOR ALL PATHS/DOMAINS
+  const domains = ['', '.onrender.com', '.vercel.app'];
+  const paths = ['/', '/api'];
+  
+  domains.forEach(domain => {
+    paths.forEach(path => {
+      document.cookie = `token=; Max-Age=0; path=${path}${domain ? `; domain=${domain}` : ''}; Secure`;
+      document.cookie = `token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=${path}${domain ? `; domain=${domain}` : ''}; Secure`;
     });
-    
-    localStorage.clear();
-    sessionStorage.setItem('logout_ts', Date.now().toString());
-    // ✅ FORCE NAVIGATE WITH REPLACE TO PREVENT BACK BUTTON REPLAY
-    navigate('/login', { replace: true });
-  }
+  });
+  
+  localStorage.clear();
+  
+  // ✅ 3. CALL SERVER LOGOUT (FIRE AND FORGET - DON'T WAIT)
+  api.post('/auth/logout').catch(err => console.error('Server logout failed:', err));
+  
+  // ✅ 4. NAVIGATE IMMEDIATELY WITH REPLACE
+  navigate('/login', { replace: true });
 }, [navigate]);
 
   return (
