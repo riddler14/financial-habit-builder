@@ -77,7 +77,24 @@ router.post('/register', async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
-
+// @route   POST /api/auth/force-logout
+router.post('/force-logout', (req, res) => {
+  // ✅ EXPLICITLY CLEAR COOKIE WITH IDENTICAL ATTRIBUTES TO ORIGINAL SET
+  res.clearCookie('token', {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'none',
+    path: '/',
+    domain: '.onrender.com' // Match your production domain exactly
+  });
+  
+  // ✅ ALSO CLEAR VARIANTS THAT MAY HAVE PERSISTED
+  res.clearCookie('token', { path: '/api', domain: '.onrender.com' });
+  res.clearCookie('token', { path: '/', domain: '' });
+  
+  console.log('🚫 FORCE LOGOUT: Cookie cleared for', req.headers.origin);
+  res.json({ message: 'Session forcefully terminated' });
+});
 router.post('/verify-otp', async (req, res) => {
   try {
     const { email, otp } = req.body;

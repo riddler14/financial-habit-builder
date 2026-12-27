@@ -71,29 +71,19 @@ const login = useCallback(async (credentials) => {
 
   // ✅ LOGOUT WITH COMPLETE CLEANUP
 const logout = useCallback(async () => {
-  // ✅ 1. CLEAR STATE SYNCHRONOUSLY FIRST (NO AWAIT)
-  setUser(null);
-  clearMemoryToken();
-  sessionStorage.setItem('logout_ts', Date.now().toString());
-  
-  // ✅ 2. NUCLEAR COOKIE WIPE FOR ALL PATHS/DOMAINS
-  const domains = ['', '.onrender.com', '.vercel.app'];
-  const paths = ['/', '/api'];
-  
-  domains.forEach(domain => {
-    paths.forEach(path => {
-      document.cookie = `token=; Max-Age=0; path=${path}${domain ? `; domain=${domain}` : ''}; Secure`;
-      document.cookie = `token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=${path}${domain ? `; domain=${domain}` : ''}; Secure`;
-    });
-  });
-  
-  localStorage.clear();
-  
-  // ✅ 3. CALL SERVER LOGOUT (FIRE AND FORGET - DON'T WAIT)
-  api.post('/auth/logout').catch(err => console.error('Server logout failed:', err));
-  
-  // ✅ 4. NAVIGATE IMMEDIATELY WITH REPLACE
-  navigate('/login', { replace: true });
+  try {
+    // ✅ CALL FORCE LOGOUT FIRST - THIS GUARANTEES COOKIE DELETION
+    await api.post('/auth/force-logout');
+  } catch (err) {
+    console.error('Force logout failed:', err);
+  } finally {
+    // ✅ THEN CLEAR LOCAL STATE
+    setUser(null);
+    clearMemoryToken();
+    sessionStorage.setItem('logout_ts', Date.now().toString());
+    localStorage.clear();
+    navigate('/login', { replace: true });
+  }
 }, [navigate]);
 
   return (
