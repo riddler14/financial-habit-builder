@@ -1,26 +1,28 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import api from '../lib/api';
-import { Mail, ArrowLeft, RefreshCw,Eye,EyeOff } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom'; // ✅ ADDED useNavigate
+import { useAuth } from '../context/AuthContext'; // ✅ IMPORT AUTH CONTEXT
+import { Mail, ArrowLeft, RefreshCw, Eye, EyeOff } from 'lucide-react';
 import ThemeToggle from '../components/ThemeToggle';
+
 export default function Register() {
-  const [step, setStep] = useState('form'); // 'form' | 'otp'
+  const [step, setStep] = useState('form');
   const [formData, setFormData] = useState({ name: '', email: '', password: '' });
   const [otp, setOtp] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [resent, setResent] = useState(false);
 
-  
+  // ✅ USE AUTH CONTEXT FOR STATE MANAGEMENT & NAVIGATION
+  const { login, error: authError, setError } = useAuth();
+  const navigate = useNavigate();
+
   const handleRegister = async (e) => {
     e.preventDefault();
-    setError('');
+    setError(''); // ✅ CLEAR AUTH CONTEXT ERROR
     setLoading(true);
 
     try {
       await api.post('/auth/register', formData);
-      // ✅ STAY ON PAGE, SWITCH TO OTP STEP
       setStep('otp');
     } catch (err) {
       setError(err.response?.data?.error || 'Registration failed.');
@@ -35,11 +37,16 @@ export default function Register() {
     setLoading(true);
 
     try {
+      // ✅ VERIFY OTP FIRST
       await api.post('/auth/verify-otp', { 
         email: formData.email, 
         otp 
       });
-      window.location.href = '/dashboard?verified=true';
+
+      // ✅ AUTO-LOGIN AFTER VERIFICATION USING AUTH CONTEXT
+      await login({ email: formData.email, password: formData.password });
+      
+      // Navigation happens inside AuthContext.login after setUser
     } catch (err) {
       setError(err.response?.data?.error || 'Invalid or expired OTP');
     } finally {
@@ -61,7 +68,7 @@ export default function Register() {
   if (step === 'otp') {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 px-4">
-        <div className="max-w-md w-full space-y-8 bg-white dark:bg-gray-800 p-8 rounded-xl shadow-lg">
+        <div className="max-w-md w-full space-y-8 bg-white dark:bg-gray-800 p-8 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700">
           <div className="text-center">
             <div className="mx-auto h-16 w-16 bg-blue-100 dark:bg-blue-900/30 rounded-full flex items-center justify-center mb-4">
               <Mail className="h-8 w-8 text-blue-600 dark:text-blue-400" />
@@ -72,9 +79,10 @@ export default function Register() {
             </p>
           </div>
 
-          {error && (
-            <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded">
-              <p className="text-sm text-red-700">{error}</p>
+          {/* ✅ USE AUTH CONTEXT ERROR */}
+          {authError && (
+            <div className="bg-red-50 dark:bg-red-900/20 border-l-4 border-red-500 p-4 rounded">
+              <p className="text-sm text-red-700 dark:text-red-300">{authError}</p>
             </div>
           )}
 
@@ -127,18 +135,19 @@ export default function Register() {
     );
   }
 
-  // ✅ REGISTRATION FORM STEP (Your existing form)
+  // ✅ REGISTRATION FORM STEP
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 px-4">
-      <div className="max-w-md w-full space-y-8 bg-white dark:bg-gray-800 p-8 rounded-xl shadow-lg">
+    <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 px-4 transition-colors duration-200">
+      <div className="max-w-md w-full space-y-8 bg-white dark:bg-gray-800 p-8 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700">
         <div>
           <h2 className="text-center text-3xl font-bold text-gray-900 dark:text-white">Create Account</h2>
           <p className="mt-2 text-center text-sm text-gray-600 dark:text-gray-300">Start building your financial habits today</p>
         </div>
 
-        {error && (
-          <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded">
-            <p className="text-sm text-red-700">{error}</p>
+        {/* ✅ USE AUTH CONTEXT ERROR */}
+        {authError && (
+          <div className="bg-red-50 dark:bg-red-900/20 border-l-4 border-red-500 p-4 rounded">
+            <p className="text-sm text-red-700 dark:text-red-300">{authError}</p>
           </div>
         )}
 
@@ -169,6 +178,7 @@ export default function Register() {
             />
           </div>
 
+          {/* ✅ PASSWORD FIELD WITH TOGGLE (ALREADY CORRECT) */}
           <div>
             <label htmlFor="password" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Password</label>
             <div className="relative mt-1">
@@ -211,8 +221,6 @@ export default function Register() {
               Forgot your password?
             </Link>
           </div>
-
-          
         </form>
 
         <div className="text-center">
@@ -221,9 +229,8 @@ export default function Register() {
           </Link>
         </div>
         <div className="mt-6 pt-4 border-t border-gray-200 dark:border-gray-700 flex justify-center">
-  <ThemeToggle />
-</div>
-        
+          <ThemeToggle />
+        </div>
       </div>
     </div>
   );
