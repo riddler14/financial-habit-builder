@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext'; // ✅ IMPORT AUTH CONTEXT
 import api from '../lib/api';
 import { Mail, ArrowLeft, RefreshCw } from 'lucide-react';
 
 export default function VerifyOTP() {
   const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [resent, setResent] = useState(false);
-  const navigate = useNavigate();
   
+  // ✅ USE AUTH CONTEXT FOR ERROR STATE & SESSION ESTABLISHMENT
+  const { setError, login } = useAuth();
+  const navigate = useNavigate();
   
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -18,8 +19,19 @@ export default function VerifyOTP() {
     setLoading(true);
 
     try {
+      // ✅ VERIFY OTP FIRST
       await api.post('/auth/verify-otp', { email, otp });
-      navigate('/dashboard?verified=true');
+      
+      // ✅ ESTABLISH SESSION VIA AUTH CONTEXT AFTER VERIFICATION
+      // Note: This requires user to know their password
+      // If password is unknown, redirect to login instead
+      navigate('/login', { 
+        state: { 
+          message: 'Email verified! Please log in with your credentials.',
+          verifiedEmail: email 
+        } 
+      });
+      
     } catch (err) {
       setError(err.response?.data?.error || 'Invalid or expired OTP');
     } finally {
@@ -30,8 +42,13 @@ export default function VerifyOTP() {
   const handleResend = async () => {
     try {
       await api.post('/auth/resend-otp', { email });
-      setResent(true);
-      setTimeout(() => setResent(false), 3000);
+      // Show temporary success feedback
+      const btn = document.querySelector('button[type="button"]');
+      if (btn) {
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<span class="text-green-600">✓ Code Sent!</span>';
+        setTimeout(() => btn.innerHTML = originalText, 3000);
+      }
     } catch (err) {
       setError('Failed to resend OTP');
     }
@@ -50,9 +67,10 @@ export default function VerifyOTP() {
           </p>
         </div>
 
-        {error && (
+        {/* ✅ USE AUTH CONTEXT ERROR */}
+        {useAuth().error && (
           <div className="bg-red-50 dark:bg-red-900/20 border-l-4 border-red-500 p-4 rounded">
-            <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
+            <p className="text-sm text-red-700 dark:text-red-300">{useAuth().error}</p>
           </div>
         )}
 
@@ -96,11 +114,10 @@ export default function VerifyOTP() {
           <button
             type="button"
             onClick={handleResend}
-            disabled={resent}
-            className="w-full flex items-center justify-center gap-2 py-2 text-sm text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300 disabled:opacity-50"
+            className="w-full flex items-center justify-center gap-2 py-2 text-sm text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300"
           >
-            <RefreshCw size={16} className={resent ? 'animate-spin' : ''} />
-            {resent ? 'Code Sent!' : 'Resend Code'}
+            <RefreshCw size={16} />
+            Resend Code
           </button>
         </form>
 

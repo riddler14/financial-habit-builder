@@ -43,7 +43,11 @@ function App() {
           </Route>
           </Route>
           {/* Redirect root to dashboard */}
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          <Route path="*" element={
+  <ProtectedRoute>
+    <Navigate to="/dashboard" replace />
+  </ProtectedRoute>
+} />
         </Routes>
         </AuthProvider>
       </BrowserRouter>
