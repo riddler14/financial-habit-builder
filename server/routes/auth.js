@@ -15,6 +15,23 @@ const generateToken = (id) =>
   jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '7d' });
 
 const setAuthCookie = (res, token) => {
+  // ✅ NUKE ALL POSSIBLE COOKIE VARIANTS FIRST
+  const domains = ['', '.onrender.com'];
+  const paths = ['/', '/api'];
+  
+  domains.forEach(domain => {
+    paths.forEach(path => {
+      res.clearCookie('token', { 
+        path, 
+        domain: domain || undefined,
+        secure: true,
+        httpOnly: true,
+        sameSite: 'none'
+      });
+    });
+  });
+
+  // ✅ SET FRESH COOKIE WITH EXACT MATCHING ATTRIBUTES
   res.cookie('token', token, {
     httpOnly: true,
     secure: true,
