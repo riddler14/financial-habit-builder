@@ -102,9 +102,25 @@ router.post('/logout', (req, res) => {
 });
 
 // Keep /force-logout as alias for backward compatibility
+// @route   POST /api/auth/force-logout
 router.post('/force-logout', (req, res) => {
-  // Same implementation as above or redirect to /logout
-  return router.handle(req, res); 
+  try {
+    // ✅ SAFE COOKIE CLEARING - NO CHAINING, NO COMPLEX ATTRIBUTES
+    res.clearCookie('token', { path: '/', domain: '.onrender.com' });
+    res.clearCookie('token', { path: '/api', domain: '.onrender.com' });
+    res.clearCookie('token', { path: '/', domain: undefined });
+    res.clearCookie('token', { path: '/api', domain: undefined });
+    
+    console.log('🚫 FORCE LOGOUT SUCCESS: All token variants cleared');
+    return res.status(200).json({ message: 'Session forcefully terminated' });
+  } catch (err) {
+    console.error('💥 FORCE LOGOUT CRASHED:', err.message);
+    // ✅ FAIL-SAFE: STILL RETURN 200 SO FRONTEND CLEARS LOCAL STATE
+    return res.status(200).json({ 
+      message: 'Logout processed (server error suppressed)',
+      warning: 'Please manually clear browser cookies if session persists'
+    });
+  }
 });
 router.post('/verify-otp', async (req, res) => {
   try {
