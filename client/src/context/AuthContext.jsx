@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api, { setMemoryToken, clearMemoryToken } from '../lib/api';
-
+import api, { clearMemoryToken } from '../lib/api';
+ 
 const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
@@ -10,7 +10,7 @@ export const AuthProvider = ({ children }) => {
   const [error, setError] = useState(null);
   const navigate = useNavigate();
 
-  // In AuthContext.jsx useEffect
+  
 useEffect(() => {
   const API_URL = import.meta.env.VITE_API_URL;
   
@@ -21,36 +21,44 @@ useEffect(() => {
     return;
   }
 
-  // ... existing auth check logic
+  
 }, []);
-  // ✅ AUTH CHECK WITH STALE SESSION PROTECTION
+ const APP_VERSION = 'v1.0.1';
   useEffect(() => {
-    let mounted = true;
+  let mounted = true;
 
-    const checkAuth = async () => {
-      try {
-        const { data } = await api.get('/auth/me');
-        if (mounted) setUser(data.user);
-      } catch (err) {
-        // ✅ ONLY CLEAR IF NO VALID CREDENTIALS EXIST
-        const hasCookie = document.cookie.includes('token=');
-        const hasMemoryToken = !!localStorage.getItem('_memory_token');
-        
-        if (!hasCookie && !hasMemoryToken && mounted) {
-          setUser(null);
-        }
-        // If credentials exist but /me failed, KEEP user state
-        // Interceptor will attach token to next request
-      } finally {
-        if (mounted) setLoading(false);
+  const checkAuth = async () => {
+    
+    const storedVersion = localStorage.getItem('app_version');
+    
+    if (storedVersion !== APP_VERSION) {
+      console.warn('🔄 App version changed. Clearing all auth state...');
+      localStorage.clear();
+      document.cookie = 'token=; Max-Age=0; path=/; domain=.onrender.com';
+      document.cookie = 'token=; Max-Age=0; path=/';
+      localStorage.setItem('app_version', APP_VERSION);
+    }
+
+    try {
+      const { data } = await api.get('/auth/me');
+      if (mounted) setUser(data.user);
+    } catch (err) {
+      const hasCookie = document.cookie.includes('token=');
+      const hasMemoryToken = !!localStorage.getItem('_memory_token');
+      
+      if (!hasCookie && !hasMemoryToken && mounted) {
+        setUser(null);
       }
-    };
+    } finally {
+      if (mounted) setLoading(false);
+    }
+  };
 
-    checkAuth();
-    return () => { mounted = false; };
-  }, []);
+  checkAuth();
+  return () => { mounted = false; };
+}, []);
 
-  // ✅ LOGIN WITH FULL STATE RESET
+  
 const login = useCallback(async (credentials) => {
   setError(null);
   
