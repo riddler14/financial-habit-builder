@@ -28,17 +28,18 @@ useEffect(() => {
   let mounted = true;
 
   const checkAuth = async () => {
+    // ✅ CHECK IF SESSION WAS INVALIDATED BY LOGOUT
+    const logoutTimestamp = sessionStorage.getItem('logout_ts');
+    if (logoutTimestamp && Date.now() - parseInt(logoutTimestamp) < 5000) {
+      console.log('🚫 Recent logout detected. Skipping auth check.');
+      setLoading(false);
+      return;
+    }
+
     try {
       const { data } = await api.get('/auth/me');
       if (mounted) setUser(data.user);
     } catch (err) {
-      // ✅ HANDLE SERVER-SIDE SESSION INVALIDATION
-      if (err.response?.data?.requiresRelogin) {
-        console.warn('🔄 Server invalidated stale session. Forcing relogin...');
-        localStorage.clear();
-        document.cookie = 'token=; Max-Age=0; path=/; Secure';
-      }
-      
       if (mounted) setUser(null);
     } finally {
       if (mounted) setLoading(false);
@@ -69,19 +70,33 @@ const login = useCallback(async (credentials) => {
 }, [navigate]);
 
   // ✅ LOGOUT WITH COMPLETE CLEANUP
-  const logout = useCallback(async () => {
-    try {
-      await api.post('/auth/logout');
-    } catch (err) {
-      console.error('Logout API failed:', err);
-    } finally {
-      // ✅ NUCLEAR OPTION: CLEAR EVERYTHING
-      setUser(null);
-      clearMemoryToken();
-      localStorage.removeItem('_memory_token');
-      navigate('/login', { replace: true });
-    }
-  }, [navigate]);
+ const logout = useCallback(async () => {
+  // ✅ CLEAR STATE SYNCHRONOUSLY FIRST
+  setUser(null);
+  clearMemoryToken();
+  
+  try {
+    await api.post('/auth/logout');
+  } catch (err) {
+    console.error('Logout API failed:', err);
+  } finally {
+    // ✅ NUCLEAR COOKIE CLEAR FOR ALL PATHS/DOMAINS
+    const domains = ['', '.onrender.com', '.vercel.app'];
+    const paths = ['/', '/api'];
+    
+    domains.forEach(domain => {
+      paths.forEach(path => {
+        document.cookie = `token=; Max-Age=0; path=${path}${domain ? `; domain=${domain}` : ''}; Secure`;
+        document.cookie = `token=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=${path}${domain ? `; domain=${domain}` : ''}; Secure`;
+      });
+    });
+    
+    localStorage.clear();
+    sessionStorage.setItem('logout_ts', Date.now().toString());
+    // ✅ FORCE NAVIGATE WITH REPLACE TO PREVENT BACK BUTTON REPLAY
+    navigate('/login', { replace: true });
+  }
+}, [navigate]);
 
   return (
     <AuthContext.Provider value={{ user, loading, error, login, logout }}>
