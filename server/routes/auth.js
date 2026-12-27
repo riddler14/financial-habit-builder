@@ -78,22 +78,33 @@ router.post('/register', async (req, res) => {
   }
 });
 // @route   POST /api/auth/force-logout
-router.post('/force-logout', (req, res) => {
-  // ✅ EXPLICITLY CLEAR COOKIE WITH IDENTICAL ATTRIBUTES TO ORIGINAL SET
-  res.clearCookie('token', {
-    httpOnly: true,
-    secure: true,
-    sameSite: 'none',
-    path: '/',
-    domain: '.onrender.com' // Match your production domain exactly
+// @route   POST /api/auth/logout
+router.post('/logout', (req, res) => {
+  // ✅ NUKE ALL POSSIBLE COOKIE VARIANTS SERVER-SIDE
+  const variants = [
+    { path: '/', domain: undefined },
+    { path: '/api', domain: undefined },
+    { path: '/', domain: '.onrender.com' },
+    { path: '/api', domain: '.onrender.com' }
+  ];
+
+  variants.forEach(v => {
+    res.clearCookie('token', {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'none',
+      ...v
+    });
   });
-  
-  // ✅ ALSO CLEAR VARIANTS THAT MAY HAVE PERSISTED
-  res.clearCookie('token', { path: '/api', domain: '.onrender.com' });
-  res.clearCookie('token', { path: '/', domain: '' });
-  
-  console.log('🚫 FORCE LOGOUT: Cookie cleared for', req.headers.origin);
-  res.json({ message: 'Session forcefully terminated' });
+
+  console.log('🚫 LOGOUT: All token cookie variants cleared');
+  res.json({ message: 'Logged out successfully' });
+});
+
+// Keep /force-logout as alias for backward compatibility
+router.post('/force-logout', (req, res) => {
+  // Same implementation as above or redirect to /logout
+  return router.handle(req, res); 
 });
 router.post('/verify-otp', async (req, res) => {
   try {
@@ -229,9 +240,6 @@ router.patch('/reset-password/:token', async (req, res) => {
   }
 });
 
-router.post('/logout', (req, res) => {
-  res.clearCookie('token');
-  res.json({ message: 'Logged out successfully' });
-});
+
 
 module.exports = router;
