@@ -14,14 +14,17 @@ export default function ProtectedRoute({ children, adminOnly = false }) {
     );
   }
 
+  // ✅ CHECK BOTH REACT STATE AND SESSION STORAGE TO PREVENT RACE CONDITIONS
+  const hasToken = !!sessionStorage.getItem('_auth_token');
+  const isAuthenticated = user !== null || hasToken;
+
   // ✅ Redirect unauthenticated users to login
-  // Note: No aggressive back-button guard here
-  if (!user) {
+  if (!isAuthenticated) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  // ✅ Restrict admin routes
-  if (adminOnly && user.role !== 'admin') {
+  // ✅ Restrict admin routes (only check role when user object exists)
+  if (adminOnly && user?.role !== 'admin') {
     return <Navigate to="/dashboard" replace />;
   }
 

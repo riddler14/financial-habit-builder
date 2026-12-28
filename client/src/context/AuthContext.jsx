@@ -1,8 +1,9 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback,useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../lib/api';
  
 const AuthContext = createContext();
+const userRef = useRef(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -56,13 +57,11 @@ const login = useCallback(async (credentials) => {
   try {
     const { data } = await api.post('/auth/login', credentials);
     
-    // ✅ STORE TOKEN AS FALLBACK FOR CROSS-ORIGIN RELIABILITY
-    if (data.token) {
-      setMemoryToken(data.token);
-    }
-    
+    // ✅ UPDATE BOTH STATE AND REF SYNCHRONOUSLY
     setUser(data.user);
-    await new Promise(resolve => setTimeout(resolve, 50));
+    userRef.current = data.user;
+    
+    // ✅ ProtectedRoute will check userRef.current instead of stale state
     navigate('/dashboard', { replace: true });
     
   } catch (err) {
