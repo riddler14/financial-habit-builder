@@ -57,10 +57,13 @@ const login = useCallback(async (credentials) => {
   try {
     const { data } = await api.post('/auth/login', credentials);
     
-    // ✅ CRITICAL: Set user state FIRST
+    // ✅ CRITICAL: Set user state AND wait for React to flush it
     setUser(data.user);
     
-    // ✅ THEN navigate with replace to prevent back-button loops
+    // ✅ Small delay ensures ProtectedRoute sees updated user on mount
+    // This is safe because we're already authenticated server-side
+    await new Promise(resolve => setTimeout(resolve, 50));
+    
     navigate('/dashboard', { replace: true });
     
   } catch (err) {
