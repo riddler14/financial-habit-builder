@@ -56,12 +56,13 @@ const login = useCallback(async (credentials) => {
   try {
     const { data } = await api.post('/auth/login', credentials);
     
+    // ✅ STORE TOKEN AS FALLBACK FOR CROSS-ORIGIN RELIABILITY
+    if (data.token) {
+      setMemoryToken(data.token);
+    }
     
     setUser(data.user);
-    
-    
     await new Promise(resolve => setTimeout(resolve, 50));
-    
     navigate('/dashboard', { replace: true });
     
   } catch (err) {
@@ -73,14 +74,12 @@ const login = useCallback(async (credentials) => {
   
 const logout = useCallback(async () => {
   try {
-    
     await api.post('/auth/force-logout');
   } catch (err) {
     console.error('Force logout failed:', err);
   } finally {
-    
     setUser(null);
-    
+    clearMemoryToken(); // ✅ CLEAR FALLBACK TOKEN
     sessionStorage.setItem('logout_ts', Date.now().toString());
     localStorage.clear();
     navigate('/login', { replace: true });
