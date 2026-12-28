@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api, { clearMemoryToken } from '../lib/api';
+import api from '../lib/api';
  
 const AuthContext = createContext();
 
@@ -28,7 +28,6 @@ useEffect(() => {
   let mounted = true;
 
   const checkAuth = async () => {
-    // ✅ CHECK IF SESSION WAS INVALIDATED BY LOGOUT
     const logoutTimestamp = sessionStorage.getItem('logout_ts');
     if (logoutTimestamp && Date.now() - parseInt(logoutTimestamp) < 5000) {
       console.log('🚫 Recent logout detected. Skipping auth check.');
@@ -57,11 +56,10 @@ const login = useCallback(async (credentials) => {
   try {
     const { data } = await api.post('/auth/login', credentials);
     
-    // ✅ CRITICAL: Set user state AND wait for React to flush it
+    
     setUser(data.user);
     
-    // ✅ Small delay ensures ProtectedRoute sees updated user on mount
-    // This is safe because we're already authenticated server-side
+    
     await new Promise(resolve => setTimeout(resolve, 50));
     
     navigate('/dashboard', { replace: true });
@@ -72,17 +70,17 @@ const login = useCallback(async (credentials) => {
   }
 }, [navigate]);
 
-  // ✅ LOGOUT WITH COMPLETE CLEANUP
+  
 const logout = useCallback(async () => {
   try {
-    // ✅ CALL FORCE LOGOUT FIRST - THIS GUARANTEES COOKIE DELETION
+    
     await api.post('/auth/force-logout');
   } catch (err) {
     console.error('Force logout failed:', err);
   } finally {
-    // ✅ THEN CLEAR LOCAL STATE
+    
     setUser(null);
-    clearMemoryToken();
+    
     sessionStorage.setItem('logout_ts', Date.now().toString());
     localStorage.clear();
     navigate('/login', { replace: true });
