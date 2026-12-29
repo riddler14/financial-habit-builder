@@ -30,17 +30,32 @@ useEffect(() => {
 
   const checkAuth = async () => {
     const logoutTimestamp = sessionStorage.getItem('logout_ts');
+    const hasMemoryToken = !!sessionStorage.getItem('_auth_token');
+    
+    
     if (logoutTimestamp && Date.now() - parseInt(logoutTimestamp) < 5000) {
       console.log('🚫 Recent logout detected. Skipping auth check.');
       setLoading(false);
       return;
     }
 
+  
+    if (hasMemoryToken && !user) {
+      console.log('🔄 Memory token found. Deferring /me check...');
+      // Small delay allows browser to attach HttpOnly cookie to next request
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+
     try {
       const { data } = await api.get('/auth/me');
       if (mounted) setUser(data.user);
     } catch (err) {
-      if (mounted) setUser(null);
+      
+      if (!hasMemoryToken && mounted) {
+        setUser(null);
+      } else if (mounted) {
+        console.warn('⚠️ /me failed but memory token exists. Keeping user state.');
+      }
     } finally {
       if (mounted) setLoading(false);
     }
@@ -48,7 +63,7 @@ useEffect(() => {
 
   checkAuth();
   return () => { mounted = false; };
-}, []);
+}, []); 
 
   
 const login = useCallback(async (credentials) => {
