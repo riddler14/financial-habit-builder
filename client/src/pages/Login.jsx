@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState,useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext'; // ✅ IMPORT AUTH CONTEXT
 import { LogIn,Eye,EyeOff } from 'lucide-react';
@@ -27,7 +27,30 @@ export default function Login() {
       setLoading(false);
     }
   };
-
+  useEffect(() => {
+  // Prevent browser from caching the login page
+  const meta1 = document.createElement('meta');
+  meta1.httpEquiv = 'Cache-Control';
+  meta1.content = 'no-store, no-cache, must-revalidate, proxy-revalidate';
+  
+  const meta2 = document.createElement('meta');
+  meta2.httpEquiv = 'Pragma';
+  meta2.content = 'no-cache';
+  
+  const meta3 = document.createElement('meta');
+  meta3.httpEquiv = 'Expires';
+  meta3.content = '0';
+  
+  document.head.appendChild(meta1);
+  document.head.appendChild(meta2);
+  document.head.appendChild(meta3);
+  
+  return () => {
+    meta1.remove();
+    meta2.remove();
+    meta3.remove();
+  };
+}, []);
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900 px-4 transition-colors duration-200">
       <div className="max-w-md w-full space-y-8 bg-white dark:bg-gray-800 p-8 rounded-xl shadow-lg border border-gray-200 dark:border-gray-700">
