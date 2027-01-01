@@ -32,40 +32,48 @@ useEffect(() => {
     const logoutTimestamp = sessionStorage.getItem('logout_ts');
     const hasMemoryToken = !!sessionStorage.getItem('_auth_token');
     
-    // ✅ SKIP AUTH CHECK IF RECENT LOGOUT OR FRESH LOGIN WITH TOKEN
+    // ✅ SKIP AUTH CHECK IF RECENT LOGOUT
     if (logoutTimestamp && Date.now() - parseInt(logoutTimestamp) < 5000) {
       console.log('🚫 Recent logout detected. Skipping auth check.');
       setLoading(false);
       return;
     }
 
-    // ✅ TRUST SESSION STORAGE TOKEN AS PROOF OF VALID SESSION
-    // This prevents immediate redirect while cookie propagates
-    if (hasMemoryToken && !user) {
-      console.log('🔄 Memory token found. Deferring /me check...');
-      // Small delay allows browser to attach HttpOnly cookie to next request
-      await new Promise(resolve => setTimeout(resolve, 100));
+    // ✅ TRUST MEMORY TOKEN ON FRESH LOAD TO PREVENT REDIRECT LOOP
+    // The /me call will eventually succeed once the browser attaches the cookie
+    if (hasMemoryToken) {
+      console.log('🔄 Memory token found. Deferring /me validation...');
+      await new Promise(resolve => setTimeout(resolve, 200));
+      
+      try {
+        const { data } = await api.get('/auth/me');
+        if (mounted) setUser(data.user);
+      } catch (err) {
+        // ✅ KEEP USER STATE NULL BUT DON'T CLEAR MEMORY TOKEN YET
+        // Allow ProtectedRoute to use memory token as fallback
+        if (mounted) console.warn('⚠️ /me failed but memory token persists. Relying on fallback.');
+      } finally {
+        if (mounted) setLoading(false);
+      }
+      return; // ✅ EXIT EARLY - DO NOT SET USER TO NULL
     }
 
+    // Standard auth check for users without memory tokens
     try {
       const { data } = await api.get('/auth/me');
       if (mounted) setUser(data.user);
     } catch (err) {
-      // ✅ ONLY CLEAR USER IF NO MEMORY TOKEN EXISTS
-      // Prevents wiping valid session during cookie propagation window
-      if (!hasMemoryToken && mounted) {
-        setUser(null);
-      } else if (mounted) {
-        console.warn('⚠️ /me failed but memory token exists. Keeping user state.');
-      }
+      if (mounted) setUser(null);
     } finally {
       if (mounted) setLoading(false);
     }
   };
 
   checkAuth();
-  return () => { mounted = false; };
-}, []); // ✅ Remove user from dependency array to prevent re-runs
+  return () => {
+    mounted = false;
+  };
+}, []);
 
   
 const login = useCallback(async (credentials) => {
