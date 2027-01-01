@@ -3,14 +3,14 @@ import { useNavigate } from 'react-router-dom';
 import api from '../lib/api';
  
 const AuthContext = createContext();
-const userRef = useRef(null);
+
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const navigate = useNavigate();
-
+  const userRef = useRef(null);
   
 useEffect(() => {
   const API_URL = import.meta.env.VITE_API_URL;
