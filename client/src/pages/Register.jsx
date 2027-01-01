@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom'; // ✅ ADDED useNavigate
+import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext'; // ✅ IMPORT AUTH CONTEXT
+import api from '../lib/api';
 import { Mail, ArrowLeft, RefreshCw, Eye, EyeOff } from 'lucide-react';
 import ThemeToggle from '../components/ThemeToggle';
 
@@ -14,7 +15,6 @@ export default function Register() {
 
   // ✅ USE AUTH CONTEXT FOR STATE MANAGEMENT & NAVIGATION
   const { login, error: authError, setError } = useAuth();
-  const navigate = useNavigate();
 
   const handleRegister = async (e) => {
     e.preventDefault();

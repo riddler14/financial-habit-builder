@@ -116,8 +116,14 @@ const logout = useCallback(async () => {
   }
 }, [navigate]);
 
+  const updateFinancialProfile = useCallback((financialProfile) => {
+    setUser((currentUser) => currentUser
+      ? { ...currentUser, financialProfile }
+      : currentUser);
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ user, loading, error, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, error, setError, login, logout, updateFinancialProfile }}>
       {children}
     </AuthContext.Provider>
   );

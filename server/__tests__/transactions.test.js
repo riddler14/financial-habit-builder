@@ -46,6 +46,7 @@ jest.mock('../models/User', () => {
         select: jest.fn().mockResolvedValue(mockUser)
       };
     }),
+    updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
     create: jest.fn().mockResolvedValue({
       _id: 'mock-user-id',
       name: 'Test User',

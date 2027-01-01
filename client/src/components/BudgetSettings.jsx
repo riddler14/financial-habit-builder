@@ -1,10 +1,14 @@
 import { useState, useEffect } from 'react';
 import api from '../lib/api';
 import { Save, AlertTriangle } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { formatCurrency } from '../lib/formatCurrency';
 
 const CATEGORIES = ['food', 'transport', 'rent', 'utilities', 'entertainment', 'healthcare', 'other'];
 
 export default function BudgetSettings() {
+  const { user } = useAuth();
+  const currency = user?.financialProfile?.currency || 'USD';
   const [budgets, setBudgets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null);
@@ -64,7 +68,7 @@ export default function BudgetSettings() {
               ) : (
                 <div className="flex-1 flex items-center justify-between">
                   <span className="text-sm text-gray-600 dark:text-gray-300">
-                    {budget ? `$${budget.monthlyLimit.toLocaleString()} / mo` : 'No limit set'}
+                    {budget ? `${formatCurrency(budget.monthlyLimit, currency)} / mo` : 'No limit set'}
                   </span>
                  <button className="text-xs text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 font-medium">
   {budget ? 'Edit' : 'Set Limit'}

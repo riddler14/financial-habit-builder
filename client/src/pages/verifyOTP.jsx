@@ -10,7 +10,7 @@ export default function VerifyOTP() {
   const [loading, setLoading] = useState(false);
   
   // ✅ USE AUTH CONTEXT FOR ERROR STATE & SESSION ESTABLISHMENT
-  const { setError, login } = useAuth();
+  const { setError, error } = useAuth();
   const navigate = useNavigate();
   
   const handleSubmit = async (e) => {
@@ -68,9 +68,9 @@ export default function VerifyOTP() {
         </div>
 
         {/* ✅ USE AUTH CONTEXT ERROR */}
-        {useAuth().error && (
+        {error && (
           <div className="bg-red-50 dark:bg-red-900/20 border-l-4 border-red-500 p-4 rounded">
-            <p className="text-sm text-red-700 dark:text-red-300">{useAuth().error}</p>
+            <p className="text-sm text-red-700 dark:text-red-300">{error}</p>
           </div>
         )}
 

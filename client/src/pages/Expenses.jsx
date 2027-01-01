@@ -1,24 +1,35 @@
 import { useEffect, useState } from 'react';
 import api from '../lib/api';
+import { useAuth } from '../context/AuthContext';
+import { formatCurrency } from '../lib/formatCurrency';
 import BudgetSettings from '../components/BudgetSettings';
 import RecurringSuggestions from '../components/RecurringSuggestions';
 import { AlertTriangle, Download } from 'lucide-react'; // Merged imports
 
 export default function Expenses() {
+  const { user } = useAuth();
+  const currency = user?.financialProfile?.currency || 'USD';
   const [transactions, setTransactions] = useState([]);
   const [budgets, setBudgets] = useState([]);
+  const [incomeSources, setIncomeSources] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState({ type: '', category: '' });
   const [showForm, setShowForm] = useState(false);
   const [recurringSuggestions, setRecurringSuggestions] = useState([]);
   const [formData, setFormData] = useState({
-    type: 'expense', amount: '', category: 'food', description: '', date: new Date().toISOString().split('T')[0]
+    type: 'expense', amount: '', category: 'food', description: '', source: '', date: new Date().toISOString().split('T')[0]
   });
 
   useEffect(() => { 
     fetchTransactions(); 
     fetchBudgets();
   }, [filter]);
+
+  useEffect(() => {
+    api.get('/profile')
+      .then(({ data }) => setIncomeSources(data.incomeSources || []))
+      .catch((err) => console.error('Fetch income sources error:', err));
+  }, []);
 
   const fetchTransactions = async () => {
     try {
@@ -50,7 +61,7 @@ export default function Expenses() {
         date: new Date(formData.date)
       });
       setShowForm(false);
-      setFormData({ type: 'expense', amount: '', category: 'food', description: '', date: new Date().toISOString().split('T')[0] });
+      setFormData({ type: 'expense', amount: '', category: 'food', description: '', source: '', date: new Date().toISOString().split('T')[0] });
       fetchTransactions();
       fetchBudgets();
     } catch (err) { alert(err.response?.data?.error || 'Failed to add transaction'); }
@@ -123,8 +134,8 @@ export default function Expenses() {
 
       {/* Add Transaction Form - CLEANED UP DUPLICATE CLASSES */}
       {showForm && (
-        <form onSubmit={handleSubmit} className="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mb-6 grid grid-cols-1 md:grid-cols-5 gap-4">
-          <select value={formData.type} onChange={e => setFormData({...formData, type: e.target.value})} className="border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded px-3 py-2">
+        <form onSubmit={handleSubmit} className="bg-white dark:bg-gray-800 p-6 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 mb-6 grid grid-cols-1 md:grid-cols-6 gap-4">
+          <select value={formData.type} onChange={e => setFormData({...formData, type: e.target.value, source: ''})} className="border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded px-3 py-2">
             <option value="expense">Expense</option>
             <option value="income">Income</option>
           </select>
@@ -133,8 +144,24 @@ export default function Expenses() {
             {['food','transport','rent','utilities','entertainment','healthcare','salary','freelance','investment','other'].map(c => <option key={c} value={c}>{c}</option>)}
           </select>
           <input type="text" placeholder="Description" value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} className="border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded px-3 py-2" />
+          {formData.type === 'income' && (
+            <>
+              <input
+                type="text"
+                list="income-source-options"
+                maxLength={100}
+                placeholder="Income source"
+                value={formData.source}
+                onChange={e => setFormData({ ...formData, source: e.target.value })}
+                className="border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded px-3 py-2"
+              />
+              <datalist id="income-source-options">
+                {incomeSources.map(source => <option key={source._id || source.source} value={source.source} />)}
+              </datalist>
+            </>
+          )}
           <input type="date" required value={formData.date} onChange={e => setFormData({...formData, date: e.target.value})} className="border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white rounded px-3 py-2" />
-          <button type="submit" className="md:col-span-5 bg-green-600 text-white py-2 rounded hover:bg-green-700 transition-colors">Save Transaction</button>
+          <button type="submit" className="md:col-span-6 bg-green-600 text-white py-2 rounded hover:bg-green-700 transition-colors">Save Transaction</button>
         </form>
       )}
 
@@ -165,17 +192,18 @@ export default function Expenses() {
       </div>
 
       {/* Transactions List */}
-      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
+      <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-x-auto">
         {transactions.length === 0 ? (
           <p className="p-6 text-gray-500 dark:text-gray-400 text-center">No transactions found</p>
         ) : (
-          <table className="w-full">
+          <table className="w-full min-w-[48rem]">
             <thead className="bg-gray-50 dark:bg-gray-700/50">
               <tr>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Date</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Type</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Category</th>
                 <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Description</th>
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Source</th>
                 <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Amount</th>
                 <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Action</th>
               </tr>
@@ -200,12 +228,13 @@ export default function Expenses() {
                   </td>
                   <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400 capitalize">{t.category}</td>
                   <td className="px-6 py-4 text-sm text-gray-900 dark:text-gray-200">{t.description || '-'}</td>
+                  <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400">{t.source || '-'}</td>
                   <td className={`px-6 py-4 text-sm font-medium text-right ${
                     t.type === 'income' 
                       ? 'text-green-600 dark:text-green-400' 
                       : 'text-red-600 dark:text-red-400'
                   }`}>
-                    ${t.amount.toFixed(2)}
+                    {formatCurrency(t.amount, currency)}
                   </td>
                   <td className="px-6 py-4 text-right">
                     <button 

@@ -122,14 +122,17 @@ export default function Admin() {
         <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2">
           <DollarSign size={20} className="text-blue-600" /> Monthly Financial Activity
         </h2>
+        <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">
+          Platform totals are nominal amounts and are not converted between users&apos; currencies.
+        </p>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="p-4 bg-green-50 dark:bg-green-900/20 rounded-lg">
             <p className="text-sm text-gray-600 dark:text-gray-400">Total Income</p>
-            <p className="text-2xl font-bold text-green-600 dark:text-green-400">${safeStats.monthlyIncome.toLocaleString()}</p>
+            <p className="text-2xl font-bold text-green-600 dark:text-green-400">{safeStats.monthlyIncome.toLocaleString()}</p>
           </div>
           <div className="p-4 bg-red-50 dark:bg-red-900/20 rounded-lg">
             <p className="text-sm text-gray-600 dark:text-gray-400">Total Expenses</p>
-            <p className="text-2xl font-bold text-red-600 dark:text-red-400">${safeStats.monthlyExpense.toLocaleString()}</p>
+            <p className="text-2xl font-bold text-red-600 dark:text-red-400">{safeStats.monthlyExpense.toLocaleString()}</p>
           </div>
         </div>
       </div>

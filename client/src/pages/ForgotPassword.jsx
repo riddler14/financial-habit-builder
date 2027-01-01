@@ -8,20 +8,15 @@ export default function ForgotPassword() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
-  const [resetUrl, setResetUrl] = useState(null);
-
-  
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
     setMessage(null);
-    setResetUrl(null);
 
     try {
       const res = await api.post('/auth/forgot-password', { email });
       setMessage(res.data.message);
-      setResetUrl(res.data.resetURL); // For Phase 1 testing
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to send reset request');
     } finally {
@@ -73,26 +68,13 @@ export default function ForgotPassword() {
             </div>
           )}
 
-          {/* Success Message & Test Link */}
+          {/* Success Message */}
           {message && (
             <div className="rounded-md bg-green-50 dark:bg-green-900/20 p-4">
               <div className="flex items-start gap-3">
                 <CheckCircle className="h-5 w-5 text-green-400 mt-0.5" />
                 <div className="text-sm text-green-700 dark:text-green-200">
                   <p className="font-medium">{message}</p>
-                  {resetUrl && (
-                    <div className="mt-2 pt-2 border-t border-green-200 dark:border-green-800">
-                      <p className="text-xs mb-1 opacity-75">(Phase 1: Click below to test)</p>
-                      <a 
-                        href={resetUrl} 
-                        className="inline-flex items-center text-blue-600 hover:text-blue-500 font-medium"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        Open Reset Link ↗
-                      </a>
-                    </div>
-                  )}
                 </div>
               </div>
             </div>

@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
 import { AlertCircle, Bell, CheckCircle, MessageSquare, Send } from 'lucide-react';
 import AuthWarningBanner from '../components/AuthWarningBanner';
+import FinancialProfileSettings from '../components/FinancialProfileSettings';
+import { formatCurrency } from '../lib/formatCurrency';
 
 const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#6366f1'];
 
@@ -22,6 +24,7 @@ const premiumCardClass = `
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const currency = user?.financialProfile?.currency || 'USD';
   const [summary, setSummary] = useState(null);
   const [habits, setHabits] = useState([]);
   const [goals, setGoals] = useState([]);
@@ -144,12 +147,12 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <div className={premiumCardClass}>
           <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">Total Income</p>
-          <p className="text-2xl font-bold text-green-600 dark:text-green-400">${totalIncome.toLocaleString()}</p>
+          <p className="text-2xl font-bold text-green-600 dark:text-green-400">{formatCurrency(totalIncome, currency)}</p>
         </div>
         
         <div className={premiumCardClass}>
           <p className="text-sm text-gray-500 dark:text-gray-400 mb-1">Total Expenses</p>
-          <p className="text-2xl font-bold text-red-600 dark:text-red-400">${totalExpense.toLocaleString()}</p>
+          <p className="text-2xl font-bold text-red-600 dark:text-red-400">{formatCurrency(totalExpense, currency)}</p>
         </div>
         
         <div className={`${premiumCardClass} relative overflow-hidden`}>
@@ -157,7 +160,7 @@ export default function Dashboard() {
             Safe to Spend <AlertCircle size={14} className="text-blue-500 dark:text-blue-400" />
           </p>
           <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">
-            ${safeToSpend.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            {formatCurrency(safeToSpend, currency)}
           </p>
           <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">After goals & expenses</p>
         </div>
@@ -179,7 +182,7 @@ export default function Dashboard() {
                     ))}
                   </Pie>
                   <RechartsTooltip 
-                    formatter={(value) => [`$${value.toLocaleString()}`, 'Amount']}
+                    formatter={(value) => [formatCurrency(value, currency), 'Amount']}
                     contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
                   />
                 </PieChart>
@@ -192,7 +195,7 @@ export default function Dashboard() {
                       <div className="w-3 h-3 rounded-full" style={{ backgroundColor: COLORS[index % COLORS.length] }}></div>
                       <span className="text-gray-600 dark:text-gray-300 capitalize">{entry.name}</span>
                     </div>
-                    <span className="font-medium text-gray-900 dark:text-white">${entry.value.toLocaleString()}</span>
+                    <span className="font-medium text-gray-900 dark:text-white">{formatCurrency(entry.value, currency)}</span>
                   </div>
                 ))}
               </div>
@@ -218,6 +221,8 @@ export default function Dashboard() {
           ))}
         </div>
       </div>
+
+      <FinancialProfileSettings />
 
       {/* ✅ NEW: USER FEEDBACK SECTION - PRD COMPLIANT */}
       <div className={`${premiumCardClass} max-w-2xl mx-auto`}>

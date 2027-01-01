@@ -3,6 +3,7 @@ const Habit = require('../models/Habit');
 const { protect } = require('../middleware/auth');
 const { habitSchema } = require('../utils/validation');
 const { getDueHabits } = require('../services/reminderService');
+const { calculateStreak, samePeriod } = require('../utils/habitSchedule');
 const router = express.Router();
 router.use(protect);
 
@@ -36,22 +37,31 @@ router.put('/:id/toggle', async (req, res) => {
   try {
     const habit = await Habit.findOne({ _id: req.params.id, user: req.user._id });
     if (!habit) return res.status(404).json({ error: 'Habit not found' });
+    if (habit.status !== 'active') {
+      return res.status(400).json({ error: 'Paused habits cannot be completed' });
+    }
 
-    const today = new Date().toISOString().split('T')[0];
-    const lastCompleted = habit.lastCompleted ? habit.lastCompleted.toISOString().split('T')[0] : null;
+    const now = new Date();
+    const today = now.toISOString().split('T')[0];
+    const completedToday = habit.lastCompleted?.toISOString().split('T')[0] === today;
+    const completedThisPeriod = habit.lastCompleted &&
+      samePeriod(habit.lastCompleted, now, habit.frequency);
 
-    if (lastCompleted === today) {
-      // Unmark: decrement streak & remove today's date
-      habit.streak = Math.max(0, habit.streak - 1);
-      habit.lastCompleted = null;
+    if (completedThisPeriod && !completedToday) {
+      return res.status(409).json({ error: 'This habit is already complete for this period' });
+    }
+
+    if (completedToday) {
       habit.completionDates = habit.completionDates.filter(
         d => d.toISOString().split('T')[0] !== today
       );
+      habit.streak = calculateStreak(habit.completionDates, habit.frequency);
+      habit.lastCompleted = [...habit.completionDates]
+        .sort((a, b) => b - a)[0] || null;
     } else {
-      // Mark complete: increment streak & add today's date
-      habit.streak += 1;
-      habit.lastCompleted = new Date();
-      habit.completionDates.push(new Date());
+      habit.completionDates.push(now);
+      habit.streak = calculateStreak(habit.completionDates, habit.frequency);
+      habit.lastCompleted = now;
     }
 
     await habit.save();
@@ -82,7 +92,9 @@ router.get('/reminders', protect, async (req, res) => {
       name: h.name,
       frequency: h.frequency,
       streak: h.streak,
-      message: `Don't break your ${h.streak}-day streak! Complete "${h.name}" today.`
+      message: h.frequency === 'daily'
+        ? `Complete "${h.name}" today to maintain your streak.`
+        : `Complete your ${h.frequency} habit "${h.name}" to maintain your streak.`
     }));
 
     res.json(reminders);

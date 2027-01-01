@@ -2,8 +2,25 @@ import { useEffect, useState } from 'react';
 import api from '../lib/api';
 import { CheckCircle2, Circle, Plus, Trash2 } from 'lucide-react';
 import HabitHeatmap from '../components/HabitHeatmap';
+import { useAuth } from '../context/AuthContext';
+import { formatCurrency } from '../lib/formatCurrency';
+
+const getPeriodStart = (value, frequency) => {
+  const date = new Date(value);
+  date.setUTCHours(0, 0, 0, 0);
+
+  if (frequency === 'weekly') {
+    date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  } else if (frequency === 'monthly') {
+    date.setUTCDate(1);
+  }
+
+  return date.getTime();
+};
 
 export default function Habits() {
+  const { user } = useAuth();
+  const currency = user?.financialProfile?.currency || 'USD';
   const [habits, setHabits] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -47,10 +64,10 @@ export default function Habits() {
     } catch (err) { alert('Delete failed'); }
   };
 
-  const isCompletedToday = (habit) => {
+  const isCompletedThisPeriod = (habit) => {
     if (!habit.lastCompleted) return false;
-    const today = new Date().toISOString().split('T')[0];
-    return habit.lastCompleted.split('T')[0] === today;
+    return getPeriodStart(habit.lastCompleted, habit.frequency) ===
+      getPeriodStart(new Date(), habit.frequency);
   };
 
   if (loading) return <div className="flex items-center justify-center h-screen">Loading...</div>;
@@ -110,13 +127,25 @@ export default function Habits() {
           </div>
         ) : (
           habits.map(habit => {
-            const completed = isCompletedToday(habit);
+            const completed = isCompletedThisPeriod(habit);
+            const completedToday = habit.lastCompleted &&
+              habit.lastCompleted.split('T')[0] === new Date().toISOString().split('T')[0];
+            const completionLabel = habit.frequency === 'daily'
+              ? 'Completed Today'
+              : habit.frequency === 'weekly'
+                ? 'Completed This Week'
+                : 'Completed This Month';
+            const streakUnit = habit.frequency === 'daily'
+              ? 'days'
+              : habit.frequency === 'weekly'
+                ? 'weeks'
+                : 'months';
             return (
               <div key={habit._id} className={`bg-white dark:bg-gray-800 p-6 rounded-xl shadow-sm border transition-all ${completed ? 'border-green-300 bg-green-50/50' : 'border-gray-100 dark:border-gray-700'}`}>
                 <div className="flex justify-between items-start mb-4">
                   <div>
                     <h3 className="font-semibold text-gray-900 dark:text-white">{habit.name}</h3>
-                    <p className="text-xs text-gray-500 dark:text-gray-400 capitalize mt-1">{habit.frequency} • Streak: {habit.streak} days</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 capitalize mt-1">{habit.frequency} • Streak: {habit.streak} {streakUnit}</p>
                   </div>
                   <button onClick={() => handleDelete(habit._id)} className="text-gray-400 hover:text-red-600 p-1 rounded hover:bg-red-50 transition-colors">
                     <Trash2 size={16} />
@@ -124,19 +153,20 @@ export default function Habits() {
                 </div>
                 
                 {habit.targetAmount > 0 && (
-                  <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">Target: ${habit.targetAmount.toFixed(2)}</p>
+                  <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">Target: {formatCurrency(habit.targetAmount, currency)}</p>
                 )}
 
                 <button 
   onClick={() => handleToggle(habit._id)}
+                  disabled={completed && !completedToday}
   className={`w-full py-2.5 rounded-lg flex items-center justify-center gap-2 font-medium transition-all ${
     completed 
-      ? 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 hover:bg-green-200 dark:hover:bg-green-900/50' 
+                      ? 'bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300 hover:bg-green-200 dark:hover:bg-green-900/50 disabled:cursor-default disabled:hover:bg-green-100 dark:disabled:hover:bg-green-900/30'
       : 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-600 border border-gray-200 dark:border-gray-600'
   }`}
 >
   {completed ? <CheckCircle2 size={18} /> : <Circle size={18} />}
-  {completed ? 'Completed Today' : 'Mark Complete'}
+                  {completed ? completionLabel : 'Mark Complete'}
 </button>
               </div>
             );

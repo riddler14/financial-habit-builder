@@ -4,7 +4,7 @@ const crypto = require('crypto');
 const User = require('../models/User');
 const { protect } = require('../middleware/auth');
 const { registerSchema, loginSchema } = require('../utils/validation');
-const { sendVerificationEmail } = require('../services/emailService');
+const { sendVerificationEmail, sendPasswordResetEmail } = require('../services/emailService');
 
 const router = express.Router();
 
@@ -17,6 +17,20 @@ const generateToken = (user) =>
     process.env.JWT_SECRET,
     { expiresIn: '7d' }
   );
+
+const serializeUser = (user) => {
+  const serialized = typeof user.toObject === 'function' ? user.toObject() : { ...user };
+  [
+    'password',
+    'otpCode',
+    'otpExpiresAt',
+    'emailVerificationToken',
+    'emailVerificationExpires',
+    'passwordResetToken',
+    'passwordResetExpires'
+  ].forEach((field) => delete serialized[field]);
+  return serialized;
+};
 
 const clearAuthCookies = (res) => {
   const variants = [
@@ -50,10 +64,7 @@ const setAuthCookie = (res, token) => {
 };
 
 router.get('/me', protect, (req, res) => {
-  console.log('🍪 INCOMING COOKIES:', req.headers.cookie);
-  console.log('🔑 PARSED TOKEN:', req.cookies.token);
-  console.log('👤 DECODED USER:', req.user?._id);
-  res.json({ user: req.user });
+  res.json({ user: serializeUser(req.user) });
 });
 
 router.post('/register', async (req, res) => {
@@ -66,7 +77,6 @@ router.post('/register', async (req, res) => {
     const user = await User.create(validated);
 
     const otp = user.generateOTP();
-    console.log('🔐 GENERATED OTP FOR REGISTRATION:', otp);
     
     if (!otp) throw new Error('OTP generation returned undefined');
     
@@ -138,6 +148,7 @@ router.post('/verify-otp', async (req, res) => {
     }
 
     user.isEmailVerified = true;
+    user.lastActiveAt = new Date();
     // ✅ SET SESSION VERSION ON VERIFICATION
     user.sessionVersion = CURRENT_SESSION_VERSION;
     user.otpCode = undefined;
@@ -147,7 +158,7 @@ router.post('/verify-otp', async (req, res) => {
     const token = generateToken(user);
     setAuthCookie(res, token);
 
-    res.json({ message: 'Email verified successfully', user });
+    res.json({ message: 'Email verified successfully', user: serializeUser(user) });
   } catch (err) {
     console.error('❌ OTP verification error:', err.message);
     res.status(500).json({ error: 'Verification failed' });
@@ -164,7 +175,6 @@ router.post('/resend-otp', async (req, res) => {
     }
 
     const otp = user.generateOTP();
-    console.log('🔐 RESENT OTP:', otp);
     
     await user.save({ validateBeforeSave: false });
     await sendVerificationEmail(user.email, { otp });
@@ -193,6 +203,7 @@ router.post('/login', async (req, res) => {
 
     // ✅ SET SESSION VERSION ON EVERY LOGIN
     user.sessionVersion = CURRENT_SESSION_VERSION;
+    user.lastActiveAt = new Date();
     await user.save();
 
     const token = generateToken(user);
@@ -203,7 +214,13 @@ router.post('/login', async (req, res) => {
     res.json({
       message: 'Login successful',
       token,
-      user: { id: user._id, name: user.name, email: user.email, role: user.role }
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        financialProfile: user.financialProfile
+      }
     });
   } catch (err) {
     if (err.name === 'ZodError') {
@@ -215,16 +232,18 @@ router.post('/login', async (req, res) => {
 
 router.post('/forgot-password', async (req, res) => {
   try {
+    const message = 'If an account exists for that email, password reset instructions will be sent.';
     const user = await User.findOne({ email: req.body.email });
-    if (!user) return res.status(404).json({ error: 'No user found with that email' });
+    if (!user) return res.json({ message });
 
     const resetToken = user.createPasswordResetToken();
     await user.save({ validateBeforeSave: false });
 
     const resetURL = `${process.env.FRONTEND_URL}/reset-password/${resetToken}`;
-    console.log(`🔑 PASSWORD RESET LINK: ${resetURL}`);
-    
-    res.json({ message: 'Reset link generated (check console in dev)', resetURL });
+    const emailSent = await sendPasswordResetEmail(user.email, resetURL);
+    if (!emailSent) console.error('Password reset instructions could not be delivered.');
+
+    res.json({ message });
   } catch (err) {
     res.status(500).json({ error: 'Error generating reset token' });
   }
@@ -241,7 +260,7 @@ router.patch('/reset-password/:token', async (req, res) => {
     if (!user) return res.status(400).json({ error: 'Token is invalid or has expired' });
 
     user.password = req.body.password;
-    // ✅ SET SESSION VERSION ON PASSWORD RESET
+    user.tokenVersion = (user.tokenVersion ?? 0) + 1;
     user.sessionVersion = CURRENT_SESSION_VERSION;
     user.passwordResetToken = undefined;
     user.passwordResetExpires = undefined;
@@ -249,7 +268,7 @@ router.patch('/reset-password/:token', async (req, res) => {
 
     const token = generateToken(user);
     setAuthCookie(res, token);
-    res.json({ message: 'Password updated successfully', user });
+    res.json({ message: 'Password updated successfully', user: serializeUser(user) });
   } catch (err) {
     res.status(500).json({ error: 'Error resetting password' });
   }

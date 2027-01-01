@@ -75,6 +75,29 @@ exports.sendVerificationEmail = async (toEmail, options) => {
   }
 };
 
+exports.sendPasswordResetEmail = async (toEmail, resetUrl) => {
+  try {
+    await transporter.sendMail({
+      from: `"FinHabit" <${process.env.EMAIL_USER}>`,
+      to: toEmail,
+      subject: 'Reset your FinHabit password',
+      html: `
+        <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+          <h2 style="color: #2563eb;">Password reset</h2>
+          <p>Use the link below to choose a new password. This link expires in 10 minutes.</p>
+          <a href="${resetUrl}" style="display: inline-block; background-color: #2563eb; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; margin: 20px 0;">
+            Reset password
+          </a>
+        </div>
+      `
+    });
+    return true;
+  } catch (err) {
+    console.error('Password reset email failed:', err.message);
+    return false;
+  }
+};
+
 // ✅ WEEKLY DIGEST (Unchanged)
 const generateDigestHTML = (userName, metrics) => `
   <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">

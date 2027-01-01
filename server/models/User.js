@@ -7,6 +7,7 @@ const userSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   password: { type: String, required: true, minlength: 8 },
   role: { type: String, enum: ['user', 'admin'], default: 'user' },
+  isDemo: { type: Boolean, default: false },
   
   passwordResetToken: String,
   passwordResetExpires: Date,
@@ -21,6 +22,7 @@ const userSchema = new mongoose.Schema({
     currency: { type: String, default: 'USD' },
     riskTolerance: { type: String, enum: ['low', 'medium', 'high'], default: 'medium' }
   },
+  lastActiveAt: Date,
   sessionVersion: { type: String, default: 'v1.0.0' },
   tokenVersion: { type: Number, default: 0 },
 

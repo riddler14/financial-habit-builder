@@ -19,7 +19,9 @@ exports.protect = async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await User.findById(decoded.id).select('-password');
+    const user = await User.findById(decoded.id).select(
+      '-password -otpCode -otpExpiresAt -emailVerificationToken -emailVerificationExpires -passwordResetToken -passwordResetExpires'
+    );
     
     if (!user) {
       return res.status(401).json({ error: 'User not found' });
@@ -40,6 +42,24 @@ exports.protect = async (req, res, next) => {
         error: 'Session expired due to application update. Please log in again.',
         requiresRelogin: true 
       });
+    }
+
+    const activityCutoff = new Date(Date.now() - 15 * 60 * 1000);
+    if (!user.lastActiveAt || user.lastActiveAt < activityCutoff) {
+      try {
+        await User.updateOne(
+          {
+            _id: user._id,
+            $or: [
+              { lastActiveAt: { $exists: false } },
+              { lastActiveAt: { $lt: activityCutoff } }
+            ]
+          },
+          { $set: { lastActiveAt: new Date() } }
+        );
+      } catch (activityError) {
+        console.error('Failed to update user activity timestamp:', activityError);
+      }
     }
     
     req.user = user;

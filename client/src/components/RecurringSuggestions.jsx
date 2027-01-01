@@ -1,8 +1,12 @@
 import { useState } from 'react';
 import api from '../lib/api';
 import { Repeat, Check, X, Calendar } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { formatCurrency } from '../lib/formatCurrency';
 
 export default function RecurringSuggestions({ suggestions, onDismiss }) {
+  const { user } = useAuth();
+  const currency = user?.financialProfile?.currency || 'USD';
   const [dismissing, setDismissing] = useState(null);
 
   const handleAccept = async (suggestion) => {
@@ -49,7 +53,7 @@ export default function RecurringSuggestions({ suggestions, onDismiss }) {
               <div>
                 <p className="font-medium text-gray-900 dark:text-white capitalize">{s.description}</p>
                 <p className="text-xs text-gray-500 dark:text-gray-400">
-                  ${s.amount.toFixed(2)} • {s.frequency} • Next: {new Date(s.nextDue).toLocaleDateString()}
+                  {formatCurrency(s.amount, currency)} • {s.frequency} • Next: {new Date(s.nextDue).toLocaleDateString()}
                 </p>
               </div>
             </div>

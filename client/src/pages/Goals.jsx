@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react';
 import api from '../lib/api';
+import { useAuth } from '../context/AuthContext';
+import { formatCurrency } from '../lib/formatCurrency';
 import { Plus, Trash2, DollarSign, Target, Calendar } from 'lucide-react';
 
 export default function Goals() {
+  const { user } = useAuth();
+  const currency = user?.financialProfile?.currency || 'USD';
   const [goals, setGoals] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -131,8 +135,8 @@ export default function Goals() {
   {/* Progress Bar */}
   <div className="mb-4">
     <div className="flex justify-between text-sm mb-1">
-      <span className="text-gray-600 dark:text-gray-300">${goal.currentAmount.toLocaleString()}</span>
-      <span className="text-gray-600 dark:text-gray-300">${goal.targetAmount.toLocaleString()}</span>
+      <span className="text-gray-600 dark:text-gray-300">{formatCurrency(goal.currentAmount, currency)}</span>
+      <span className="text-gray-600 dark:text-gray-300">{formatCurrency(goal.targetAmount, currency)}</span>
     </div>
     <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2.5">
       <div 
@@ -150,7 +154,7 @@ export default function Goals() {
       <div className="text-xs text-blue-800 dark:text-blue-300">
         <p className="font-medium">Projected Completion</p>
         <p>{projection.date} ({projection.daysLeft} days)</p>
-        <p className="text-blue-600 dark:text-blue-400 mt-0.5">At ~${projection.monthlyRate}/mo</p>
+        <p className="text-blue-600 dark:text-blue-400 mt-0.5">At ~{formatCurrency(projection.monthlyRate, currency)}/mo</p>
       </div>
     </div>
   )}

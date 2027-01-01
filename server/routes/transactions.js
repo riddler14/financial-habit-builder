@@ -1,49 +1,10 @@
 const express = require('express');
 const Transaction = require('../models/Transaction');
-const WealthSnapshot = require('../models/WealthSnapshot');
 const { protect } = require('../middleware/auth');
 const { transactionSchema, transactionUpdateSchema } = require('../utils/validation');
 
 const router = express.Router();
 router.use(protect);
-
-// HELPER: Auto-generate wealth snapshot based on current DB state
-const updateWealthSnapshot = async (userId) => {
-  try {
-    const [incomeRes, expenseRes] = await Promise.all([
-      Transaction.aggregate([
-        { $match: { user: userId, type: 'income' } },
-        { $group: { _id: null, total: { $sum: '$amount' } } }
-      ]),
-      Transaction.aggregate([
-        { $match: { user: userId, type: 'expense' } },
-        { $group: { _id: null, total: { $sum: '$amount' } } }
-      ])
-    ]);
-
-    const totalIncome = incomeRes[0]?.total || 0;
-    const totalExpense = expenseRes[0]?.total || 0;
-    const netSavings = totalIncome - totalExpense;
-
-    const totalSavings = Math.max(0, netSavings * 0.7); 
-    const totalInvestments = totalIncome * 0.2; 
-    const totalLiabilities = Math.max(0, totalExpense - (totalIncome * 0.5)); 
-    
-    await WealthSnapshot.findOneAndUpdate(
-      { user: userId, snapshotDate: new Date() },
-      {
-        totalSavings,
-        totalInvestments,
-        totalAssets: totalSavings + totalInvestments,
-        totalLiabilities,
-        netWorth: totalSavings + totalInvestments - totalLiabilities
-      },
-      { upsert: true, new: true }
-    );
-  } catch (err) {
-    console.error('Auto-wealth snapshot failed:', err);
-  }
-};
 
 // NEW HELPER: Detect recurring transaction patterns
 const detectRecurringPatterns = async (userId) => {
@@ -140,12 +101,11 @@ router.get('/', async (req, res) => {
   } catch (error) { res.status(500).json({ error: error.message }); }
 });
 
-// POST create transaction + AUTO SNAPSHOT
+// POST create transaction
 router.post('/', async (req, res) => {
   try {
     const validated = transactionSchema.parse(req.body);
     const transaction = await Transaction.create({ ...validated, user: req.user._id });
-    await updateWealthSnapshot(req.user._id);
     res.status(201).json(transaction);
   } catch (error) {
     if (error.name === 'ZodError') return res.status(400).json({ error: error.errors.map(e => e.message).join(', ') });
@@ -167,7 +127,7 @@ router.get('/summary', async (req, res) => {
   } catch (error) { res.status(500).json({ error: error.message }); }
 });
 
-// PUT update transaction + AUTO SNAPSHOT
+// PUT update transaction
 router.put('/:id', async (req, res) => {
   try {
     const validated = transactionUpdateSchema.parse(req.body);
@@ -178,7 +138,6 @@ router.put('/:id', async (req, res) => {
     );
     
     if (!transaction) return res.status(404).json({ error: 'Transaction not found' });
-    await updateWealthSnapshot(req.user._id);
     res.json(transaction);
   } catch (err) {
     if (err.name === 'ZodError' && Array.isArray(err.errors)) {
@@ -189,12 +148,11 @@ router.put('/:id', async (req, res) => {
   }
 });
 
-// DELETE transaction + AUTO SNAPSHOT
+// DELETE transaction
 router.delete('/:id', async (req, res) => {
   try {
     const transaction = await Transaction.findOneAndDelete({ _id: req.params.id, user: req.user._id });
     if (!transaction) return res.status(404).json({ error: 'Not found' });
-    await updateWealthSnapshot(req.user._id);
     res.json({ message: 'Deleted' });
   } catch (error) { res.status(500).json({ error: error.message }); }
 });

@@ -9,27 +9,34 @@ const SavingsGoal = require('../models/SavingsGoal');
 exports.getPlatformAnalytics = async () => {
   const totalUsers = await User.countDocuments();
   
-  // 1. Active Users (Registered in last 30 days)
-  const thirtyDaysAgo = new Date();
-  thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-  const activeUsers = await User.countDocuments({ createdAt: { $gte: thirtyDaysAgo } });
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const activeUsers = await User.countDocuments({ lastActiveAt: { $gte: thirtyDaysAgo } });
 
-  // 2. Habit Completion Rate (Completed in last 48h / Total Active Habits)
-  const twoDaysAgo = new Date();
-  twoDaysAgo.setDate(twoDaysAgo.getDate() - 2);
-  const totalHabits = await Habit.countDocuments({ status: 'active' });
-  const completedHabits = await Habit.countDocuments({ 
-    status: 'active',
-    lastCompleted: { $gte: twoDaysAgo } 
-  });
-  const habitCompletionRate = totalHabits ? Math.round((completedHabits / totalHabits) * 100) : 0;
+  const activeHabitFilter = {
+    $or: [
+      { status: 'active' },
+      { status: { $exists: false } }
+    ]
+  };
+  const habits = await Habit.find(activeHabitFilter);
+  const expectedCompletions = habits.reduce((total, habit) => {
+    if (habit.frequency === 'daily') return total + 30;
+    if (habit.frequency === 'weekly') return total + 5;
+    return total + 1;
+  }, 0);
+  const completedCompletions = habits.reduce((total, habit) => {
+    return total + (habit.completionDates || []).filter(date => date >= thirtyDaysAgo).length;
+  }, 0);
+  const habitCompletionRate = expectedCompletions
+    ? Math.round(Math.min(100, completedCompletions / expectedCompletions * 100))
+    : 0;
 
   // 3. Average Savings Goal Progress
   const goals = await SavingsGoal.find({ status: 'active' });
   let totalProgress = 0;
   if (goals.length > 0) {
     goals.forEach(g => {
-      totalProgress += (g.currentAmount / g.targetAmount) * 100;
+      totalProgress += Math.min(100, (g.currentAmount / g.targetAmount) * 100);
     });
   }
   const avgGoalProgress = goals.length ? Math.round(totalProgress / goals.length) : 0;
@@ -59,12 +66,12 @@ exports.generateAnalyticsCSV = (stats) => {
   const headers = ['Metric', 'Value'];
   const rows = [
     ['Total Users', stats.totalUsers],
-    ['Active Users (Last 30 Days)', stats.activeUsers],
+    ['Users Active in Last 30 Days', stats.activeUsers],
     ['Habit Completion Rate (%)', stats.habitCompletionRate],
     ['Avg Savings Goal Progress (%)', stats.avgGoalProgress],
-    ['Monthly Income', stats.monthlyIncome],
-    ['Monthly Expenses', stats.monthlyExpense],
-    ['Net Monthly Cashflow', stats.monthlyIncome - stats.monthlyExpense],
+    ['Monthly Income (Unconverted)', stats.monthlyIncome],
+    ['Monthly Expenses (Unconverted)', stats.monthlyExpense],
+    ['Net Monthly Cashflow (Unconverted)', stats.monthlyIncome - stats.monthlyExpense],
     ['Report Generated On', new Date().toISOString()]
   ];
 
