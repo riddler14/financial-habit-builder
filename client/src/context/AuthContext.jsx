@@ -32,14 +32,15 @@ useEffect(() => {
     const logoutTimestamp = sessionStorage.getItem('logout_ts');
     const hasMemoryToken = !!sessionStorage.getItem('_auth_token');
     
-    
+    // ✅ SKIP AUTH CHECK IF RECENT LOGOUT OR FRESH LOGIN WITH TOKEN
     if (logoutTimestamp && Date.now() - parseInt(logoutTimestamp) < 5000) {
       console.log('🚫 Recent logout detected. Skipping auth check.');
       setLoading(false);
       return;
     }
 
-  
+    // ✅ TRUST SESSION STORAGE TOKEN AS PROOF OF VALID SESSION
+    // This prevents immediate redirect while cookie propagates
     if (hasMemoryToken && !user) {
       console.log('🔄 Memory token found. Deferring /me check...');
       // Small delay allows browser to attach HttpOnly cookie to next request
@@ -50,7 +51,8 @@ useEffect(() => {
       const { data } = await api.get('/auth/me');
       if (mounted) setUser(data.user);
     } catch (err) {
-      
+      // ✅ ONLY CLEAR USER IF NO MEMORY TOKEN EXISTS
+      // Prevents wiping valid session during cookie propagation window
       if (!hasMemoryToken && mounted) {
         setUser(null);
       } else if (mounted) {
@@ -63,7 +65,7 @@ useEffect(() => {
 
   checkAuth();
   return () => { mounted = false; };
-}, []); 
+}, []); // ✅ Remove user from dependency array to prevent re-runs
 
   
 const login = useCallback(async (credentials) => {
