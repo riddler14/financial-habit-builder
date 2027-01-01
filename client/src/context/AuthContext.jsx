@@ -1,6 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback,useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import api from '../lib/api';
+import api, { clearMemoryToken, setMemoryToken } from '../lib/api';
  
 const AuthContext = createContext();
 
@@ -82,6 +82,9 @@ const login = useCallback(async (credentials) => {
   try {
     const { data } = await api.post('/auth/login', credentials);
     
+    setMemoryToken(data.token);
+    sessionStorage.removeItem('logout_ts');
+
     // ✅ UPDATE BOTH STATE AND REF SYNCHRONOUSLY
     setUser(data.user);
     userRef.current = data.user;
