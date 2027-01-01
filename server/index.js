@@ -41,10 +41,26 @@ const allowedOrigins = [
 ];
 
 app.use(cors({
-  origin: [
-    'https://financial-habit-builder-one.vercel.app',
-    /^https:\/\/.*\.vercel\.app$/ // Allow all Vercel previews
-  ],
+  origin: (origin, callback) => {
+    const allowedOrigins = [
+      'https://financial-habit-builder-one.vercel.app',
+      /^https:\/\/[a-zA-Z0-9-]+\.vercel\.app$/
+    ];
+    
+    // ✅ ALLOW REQUESTS WITH NO ORIGIN (e.g., Postman, mobile apps)
+    if (!origin) return callback(null, true);
+    
+    const isAllowed = allowedOrigins.some(allowed => 
+      typeof allowed === 'string' ? allowed === origin : allowed.test(origin)
+    );
+    
+    if (isAllowed) {
+      callback(null, true);
+    } else {
+      console.warn(`🚫 CORS BLOCKED: ${origin}`);
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
   credentials: true, // ✅ MANDATORY
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization']
