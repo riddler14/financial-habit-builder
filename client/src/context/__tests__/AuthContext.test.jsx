@@ -62,4 +62,15 @@ describe('AuthProvider', () => {
     await waitFor(() => expect(screen.getByText('test@example.com')).toBeInTheDocument());
     expect(api.get).toHaveBeenCalledWith('/auth/me');
   });
+
+  it('clears a revoked token when restoring the session', async () => {
+    vi.stubEnv('VITE_API_URL', 'https://api.onrender.com');
+    sessionStorage.setItem('_auth_token', 'revoked-token');
+    vi.spyOn(api, 'get').mockRejectedValue({ response: { status: 401 } });
+
+    renderAuthProvider();
+
+    await waitFor(() => expect(screen.getByText('Logged out')).toBeInTheDocument());
+    expect(sessionStorage.getItem('_auth_token')).toBeNull();
+  });
 });

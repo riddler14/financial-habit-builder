@@ -11,25 +11,33 @@ const router = express.Router();
 // ✅ MUST MATCH MIDDLEWARE & FRONTEND EXACTLY
 const CURRENT_SESSION_VERSION = 'v1.0.2'; 
 
-const generateToken = (id) => 
-  jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '7d' });
+const generateToken = (user) =>
+  jwt.sign(
+    { id: user._id, tokenVersion: user.tokenVersion ?? 0 },
+    process.env.JWT_SECRET,
+    { expiresIn: '7d' }
+  );
 
-const setAuthCookie = (res, token) => {
-  // ✅ NUKE ALL POSSIBLE COOKIE VARIANTS FIRST
-  const domains = ['', '.onrender.com'];
-  const paths = ['/', '/api'];
-  
-  domains.forEach(domain => {
-    paths.forEach(path => {
-      res.clearCookie('token', { 
-        path, 
-        domain: domain || undefined,
-        secure: true,
-        httpOnly: true,
-        sameSite: 'none'
-      });
+const clearAuthCookies = (res) => {
+  const variants = [
+    { path: '/' },
+    { path: '/api' },
+    { path: '/', domain: '.onrender.com' },
+    { path: '/api', domain: '.onrender.com' }
+  ];
+
+  variants.forEach((variant) => {
+    res.clearCookie('token', {
+      httpOnly: true,
+      secure: true,
+      sameSite: 'none',
+      ...variant
     });
   });
+};
+
+const setAuthCookie = (res, token) => {
+  clearAuthCookies(res);
 
   // ✅ SET FRESH COOKIE WITH EXACT MATCHING ATTRIBUTES
   res.cookie('token', token, {
@@ -77,51 +85,42 @@ router.post('/register', async (req, res) => {
     res.status(500).json({ error: error.message });
   }
 });
-// @route   POST /api/auth/force-logout
-// @route   POST /api/auth/logout
-router.post('/logout', (req, res) => {
-  // ✅ NUKE ALL POSSIBLE COOKIE VARIANTS SERVER-SIDE
-  const variants = [
-    { path: '/', domain: undefined },
-    { path: '/api', domain: undefined },
-    { path: '/', domain: '.onrender.com' },
-    { path: '/api', domain: '.onrender.com' }
-  ];
+const logout = async (req, res) => {
+  clearAuthCookies(res);
 
-  variants.forEach(v => {
-    res.clearCookie('token', {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'none',
-      ...v
-    });
-  });
-
-  console.log('🚫 LOGOUT: All token cookie variants cleared');
-  res.json({ message: 'Logged out successfully' });
-});
-
-// Keep /force-logout as alias for backward compatibility
-// @route   POST /api/auth/force-logout
-router.post('/force-logout', (req, res) => {
   try {
-    // ✅ SAFE COOKIE CLEARING - NO CHAINING, NO COMPLEX ATTRIBUTES
-    res.clearCookie('token', { path: '/', domain: '.onrender.com' });
-    res.clearCookie('token', { path: '/api', domain: '.onrender.com' });
-    res.clearCookie('token', { path: '/', domain: undefined });
-    res.clearCookie('token', { path: '/api', domain: undefined });
-    
-    console.log('🚫 FORCE LOGOUT SUCCESS: All token variants cleared');
-    return res.status(200).json({ message: 'Session forcefully terminated' });
+    const tokens = [
+      req.cookies?.token,
+      req.headers.authorization?.startsWith('Bearer ')
+        ? req.headers.authorization.slice(7)
+        : null
+    ].filter(Boolean);
+    const userIds = new Set();
+
+    for (const token of tokens) {
+      try {
+        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        if (decoded.id) userIds.add(decoded.id);
+      } catch (err) {
+        if (!['JsonWebTokenError', 'TokenExpiredError', 'NotBeforeError'].includes(err.name)) {
+          throw err;
+        }
+      }
+    }
+
+    for (const id of userIds) {
+      await User.updateOne({ _id: id }, { $inc: { tokenVersion: 1 } });
+    }
+
+    return res.status(200).json({ message: 'Logged out successfully' });
   } catch (err) {
-    console.error('💥 FORCE LOGOUT CRASHED:', err.message);
-    // ✅ FAIL-SAFE: STILL RETURN 200 SO FRONTEND CLEARS LOCAL STATE
-    return res.status(200).json({ 
-      message: 'Logout processed (server error suppressed)',
-      warning: 'Please manually clear browser cookies if session persists'
-    });
+    console.error('Logout failed to invalidate the session:', err.message);
+    return res.status(500).json({ error: 'Failed to invalidate session' });
   }
-});
+};
+
+router.post('/logout', logout);
+router.post('/force-logout', logout);
 router.post('/verify-otp', async (req, res) => {
   try {
     const { email, otp } = req.body;
@@ -145,7 +144,7 @@ router.post('/verify-otp', async (req, res) => {
     user.otpExpiresAt = undefined;
     await user.save();
 
-    const token = generateToken(user._id);
+    const token = generateToken(user);
     setAuthCookie(res, token);
 
     res.json({ message: 'Email verified successfully', user });
@@ -196,7 +195,7 @@ router.post('/login', async (req, res) => {
     user.sessionVersion = CURRENT_SESSION_VERSION;
     await user.save();
 
-    const token = generateToken(user._id);
+    const token = generateToken(user);
     setAuthCookie(res, token);
     
     console.log('✅ LOGIN SUCCESS - COOKIE SET FOR:', req.headers.origin);
@@ -248,7 +247,7 @@ router.patch('/reset-password/:token', async (req, res) => {
     user.passwordResetExpires = undefined;
     await user.save();
 
-    const token = generateToken(user._id);
+    const token = generateToken(user);
     setAuthCookie(res, token);
     res.json({ message: 'Password updated successfully', user });
   } catch (err) {

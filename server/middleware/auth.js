@@ -25,6 +25,14 @@ exports.protect = async (req, res, next) => {
       return res.status(401).json({ error: 'User not found' });
     }
 
+    if (!Number.isInteger(decoded.tokenVersion) ||
+        decoded.tokenVersion !== (user.tokenVersion ?? 0)) {
+      return res.status(401).json({
+        error: 'Session has been signed out. Please log in again.',
+        requiresRelogin: true
+      });
+    }
+
     // ✅ SERVER-SIDE SESSION VERSION CHECK
     if (user.sessionVersion !== CURRENT_SESSION_VERSION) {
       console.log(`🚫 BLOCKED STALE SESSION: ${user.email} (has ${user.sessionVersion}, needs ${CURRENT_SESSION_VERSION})`);

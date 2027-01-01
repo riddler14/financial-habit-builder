@@ -22,6 +22,7 @@ const userSchema = new mongoose.Schema({
     riskTolerance: { type: String, enum: ['low', 'medium', 'high'], default: 'medium' }
   },
   sessionVersion: { type: String, default: 'v1.0.0' },
+  tokenVersion: { type: Number, default: 0 },
 
   // Income Sources (from User Module)
   incomeSources: [{

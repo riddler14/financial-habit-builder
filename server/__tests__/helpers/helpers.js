@@ -19,7 +19,7 @@ module.exports = {
 // In helpers.js
 getTestUserToken: async () => {
   return jwt.sign(
-    { id: 'mock-user-id', role: 'user' }, // ← Must be identical string
+    { id: 'mock-user-id', role: 'user', tokenVersion: 0 }, // ← Must be identical string
     process.env.JWT_SECRET || 'test-secret', 
     { expiresIn: '1h' }
   );

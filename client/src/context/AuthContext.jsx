@@ -49,9 +49,12 @@ useEffect(() => {
         const { data } = await api.get('/auth/me');
         if (mounted) setUser(data.user);
       } catch (err) {
-        // ✅ KEEP USER STATE NULL BUT DON'T CLEAR MEMORY TOKEN YET
-        // Allow ProtectedRoute to use memory token as fallback
-        if (mounted) console.warn('⚠️ /me failed but memory token persists. Relying on fallback.');
+        if (mounted && err.response?.status === 401) {
+          clearMemoryToken();
+          setUser(null);
+        } else if (mounted) {
+          console.warn('⚠️ /me failed but memory token persists. Relying on fallback.');
+        }
       } finally {
         if (mounted) setLoading(false);
       }

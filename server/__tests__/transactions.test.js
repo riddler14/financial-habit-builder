@@ -30,6 +30,8 @@ jest.mock('../models/User', () => {
         name: 'Test User',
         email: 'test@example.com',
         role: 'user',
+        sessionVersion: 'v1.0.2',
+        tokenVersion: 0,
         password: '$2b$12$mockedhashedpasswordhere', // ← Add if middleware compares passwords
         isActive: true,         // ← Add if middleware checks account status
         __v: 0                  // ← Add if middleware checks version key
@@ -40,7 +42,9 @@ jest.mock('../models/User', () => {
         mockUser.verifyPassword = jest.fn().mockResolvedValue(true); // ← If using bcrypt.compare
       }
       
-      return Promise.resolve(mockUser);
+      return {
+        select: jest.fn().mockResolvedValue(mockUser)
+      };
     }),
     create: jest.fn().mockResolvedValue({
       _id: 'mock-user-id',
